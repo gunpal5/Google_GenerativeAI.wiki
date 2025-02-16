@@ -33,7 +33,7 @@ To begin using the SDK, the best place to start is the **README file for the spe
 The following sections provide detailed information about the SDK's features and usage:
 
 * **Core Concepts:**
-    * [Initialization](initialization.md)
+    * [Initialization](initialization)
     * [Authentication](authentication.md)
     * [Generate Content](generate_content.md)
     * [Streaming](streaming.md)
