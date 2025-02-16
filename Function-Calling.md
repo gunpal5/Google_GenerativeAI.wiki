@@ -1,7 +1,3 @@
-# Function Calling
-
-**Parent Section:** [Features](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
-
 ## Introduction
 Function calling allows you to extend the capabilities of Gemini by integrating your own custom functions. This feature lets Gemini call your code to retrieve information or perform actions based on user requests. This page explains how to define and use functions with Gemini using the Google Generative AI SDK for C#. This functionality requires the [`GenerativeAI.Tools`](https://www.nuget.org/packages/Google_GenerativeAI.Tools) NuGet package.
 
