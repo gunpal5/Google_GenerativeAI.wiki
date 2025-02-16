@@ -153,6 +153,20 @@ catch (Exception ex)
 ```
 
 ---
+## Using Cached Content in `GenerativeModel`
+
+After you have created or retrieved your cached content, you can assign it to the `CachedContent` property on a `GenerativeModel`. This allows the model to utilize cached data when generating responses or content.
+
+**Example usage:**
+
+```csharp
+// Suppose you have retrieved a CachedContent object named retrievedContent
+generativeModel.CachedContent = retrievedContent;
+
+// The GenerativeModel will use the cached content in subsequent operations.
+```
+
+---
 
 ## Important Considerations
 
