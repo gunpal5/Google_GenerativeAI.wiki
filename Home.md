@@ -35,7 +35,7 @@ The following sections provide detailed information about the SDK's features and
 * **Core Concepts:**
     * [Initialization](initialization)
     * [Authentication](authentication)
-    * [Generate Content](generate_content)
+    * [Generate Content](Generate-Content)
     * [Streaming](streaming)
     * [Chat Session](chat_session)
     * [Embedding](embedding)
