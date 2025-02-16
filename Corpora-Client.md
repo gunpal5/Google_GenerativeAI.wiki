@@ -1,7 +1,3 @@
-# Corpora Client
-
-**Parent Section:** [Semantic Retrieval](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
-
 ## Introduction
 
 The `CorporaClient` provides methods for interacting with the Gemini API's Corpora endpoint. This allows you to create, manage, and query corpora, which are collections of documents used for semantic search. Corpora are essential for building applications that can understand and retrieve information based on meaning rather than just keywords.
