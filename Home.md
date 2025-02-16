@@ -45,20 +45,19 @@ The following sections provide detailed information about the SDK's features and
     * [JSON Mode](Json-Mode)
     * [Function Calling](Function-Calling)
 
-* **Clients:**
-    * [Files Client](files_client)
-    * [Model Client](model_client)
-    * [Cached Content Client](cached_content_client)
-    * [Semantic Retrieval](semantic_retrieval)
-        * [Corpora Client](corpora_client)
-        * [Corpus Permission Client](corpus_permission_client)
-        * [Document Client](document_client)
-        * [Chunk Client](chunk_client)
-
 * **Integrations:**
-    * [Web Application Integration](web_application_integration)
-    * [Microsoft IChatClient](microsoft_ichatclient)
+    * [Web Application Integration](Web-Application-Integration)
+    * [Microsoft IChatClient](microsoft-ichatclient)
 
+* **Clients:**
+    * [Files Client](Files-Client)
+    * [Model Client](Model-Client)
+    * [Cached Content Client](Cached-Content-Client)
+    * Semantic Retrieval
+        * [Corpora Client](Corpora-Client)
+        * [Corpus Permission Client](Corpus-Permission-Client)
+        * [Document Client](Document-Client)
+        * [Chunk Client](Chunk-Client)
 ## Contributing
 
 Contributions are welcome! Please create issues or pull request.
