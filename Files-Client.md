@@ -1,5 +1,5 @@
 # Files Client
-**Parent Section:** Working with Gemini
+**Parent Section:** [Clients](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
 
 ## Introduction
 
