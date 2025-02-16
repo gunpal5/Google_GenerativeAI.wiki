@@ -1,6 +1,6 @@
 # Authentication
 
-[**Parent Section:**](https://github.com/gunpal5/Google_GenerativeAI/wiki) Core Concepts
+**Parent Section:** [Core Concepts](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
 
 ## Introduction
 
