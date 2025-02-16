@@ -1,6 +1,3 @@
-# Model Client
-**Parent Section:** [Clients](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
-
 ## Introduction
 The `ModelClient` provides functionality to retrieve information about available Gemini models. This page explains how to use the `ModelClient` to interact with the Gemini Models API.
 
