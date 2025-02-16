@@ -146,7 +146,7 @@ Console.WriteLine(response2.Text());
 
 ## API Reference
 
-- [GenerateContentRequest](https://cloud.google.com/ai-generative/docs/reference/csharp/GenerateContentRequest)  
-- [GenerateContentResponse](https://cloud.google.com/ai-generative/docs/reference/csharp/GenerateContentResponse)  
-- [GeminiModel](https://cloud.google.com/ai-generative/docs/reference/csharp/GeminiModel)  
-- [ChatSession](https://cloud.google.com/ai-generative/docs/reference/csharp/ChatSession)  
+- [GenerateContentRequest](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateContentRequest)  
+- [GenerateContentResponse](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateContentResponse)  
+- [GeminiModel](https://gunpal5.github.io/generative-ai/search.html?SearchText=GeminiModel)  
+- [ChatSession](https://gunpal5.github.io/generative-ai/search.html?SearchText=ChatSession)  
