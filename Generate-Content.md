@@ -1,7 +1,3 @@
-# Generate Content
-
-**Parent Section:** [Core Concepts](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
-
 ## Introduction
 
 This page explains how to generate content using the Google Generative AI C# SDK. There are two primary methods for generating content: using predefined `GenerateContentAsync` methods and creating a `GenerateContentRequest` object and passing it to `GenerateContentAsync`. This page will detail both approaches and provide examples for each.
