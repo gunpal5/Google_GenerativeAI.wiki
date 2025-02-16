@@ -4,7 +4,7 @@
 
 ## Introduction
 
-The `CachingClient` provides functionality to manage cached content for Gemini models. This page explains how to use the `CachingClient` to interact with the Gemini Caching API. You can initialize the `CachingClient` with a `GeminiAI` instance.
+The `CachingClient` provides functionality to manage cached content for Gemini models. This page explains how to use the `CachingClient` to interact with the Gemini Caching API. You can initialize the `CachingClient` with a `GoogleAi` instance.
 
 ## Details
 
@@ -17,7 +17,7 @@ The `CachingClient` offers methods for creating, retrieving, listing, updating, 
 This method creates a new cached content resource.
 
 ```csharp
-// Initialize GeminiAI (replace with your actual configuration)
+// Initialize GoogleAi (replace with your actual configuration)
 var googleAi = new GoogleAi(...);
 
 // Initialize GenerativeAI model
