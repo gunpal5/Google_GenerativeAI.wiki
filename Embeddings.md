@@ -1,7 +1,3 @@
-# Embeddings
-
-**Parent Section:** Core Concepts
-
 ## Introduction
 
 This page explains how to generate embeddings using the Google Generative AI C# SDK. Embeddings are numerical representations of text that capture semantic meaning. They are useful for various tasks, such as semantic similarity comparison, clustering, and information retrieval. You first initialize an embedding model and then use it to generate the embeddings.
