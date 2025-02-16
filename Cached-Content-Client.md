@@ -1,6 +1,6 @@
 # Cached Content Client
 
-**Parent Section:** Working with Gemini
+**Parent Section:** [Client](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
 
 ## Introduction
 
