@@ -37,13 +37,13 @@ The following sections provide detailed information about the SDK's features and
     * [Authentication](authentication)
     * [Generate Content](Generate-Content)
     * [Streaming](streaming)
-    * [Chat Session](chat_session)
+    * [Chat Session](Chat-Session)
     * [Embedding](embedding)
 
 * **Features:**
-    * [Multimodal Features](multimodal_features)
-    * [JSON Mode](json_mode)
-    * [Function Calling](function_calling)
+    * [Multimodal Features](Multimodal-Features)
+    * [JSON Mode](Json-Mode)
+    * [Function Calling](Function-Calling)
 
 * **Clients:**
     * [Files Client](files_client)
