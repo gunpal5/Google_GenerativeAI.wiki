@@ -1,6 +1,6 @@
 # Generate Content
 
-**Parent Section:** Core Concepts
+**Parent Section:** [Core Concepts](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
 
 ## Introduction
 
