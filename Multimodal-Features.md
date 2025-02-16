@@ -1,7 +1,3 @@
-# Multimodal Features
-
-**Parent Section:** [Features](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
-
 ## Introduction
 
 This page explains how to use multimodal features with the Google Generative AI C# SDK. Multimodal capabilities allow you to combine different data types, such as text and images, to generate more comprehensive and insightful responses from the model. This SDK provides easy-to-use methods to leverage these features.
