@@ -1,7 +1,3 @@
-# Cached Content Client
-
-**Parent Section:** [Client](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
-
 ## Introduction
 
 The `CachingClient` provides functionality to manage cached content for Gemini models. This page explains how to use the `CachingClient` to interact with the Gemini Caching API. You can initialize the `CachingClient` with a `GoogleAi` instance.
