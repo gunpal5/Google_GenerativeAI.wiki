@@ -1,7 +1,3 @@
-# Chunk Client
-
-**Parent Section:** [Clients](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
-
 ## Introduction
 
 The `ChunkClient` provides methods for interacting with the Gemini API's Chunks endpoint. This allows you to create, manage, and retrieve chunks within a document. Chunks are subdivisions of a document's content, enabling more granular control over semantic search and indexing. They are particularly useful for handling large documents by breaking them down into smaller, more manageable units.
