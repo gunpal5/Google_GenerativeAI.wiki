@@ -102,7 +102,7 @@ var tool = new GenericFunctionTool(tools, calls);
 ---
 
 ### 4. Adding the Tool to the Model
-Add the created `GenericFunctionTool` to your `GenerativeModel` instance using the [[AddFunctionTool]](https://gunpal5.github.io/generative-ai/search.html?SearchText=AddFunctionTool) method.
+Add the created `GenericFunctionTool` to your `GenerativeModel` instance using the [`AddFunctionTool`](https://gunpal5.github.io/generative-ai/search.html?SearchText=AddFunctionTool) method.
 
 ```csharp
 var model = new GenerativeModel(apiKey: "YOUR_API_KEY"); // Replace with your API key
@@ -112,7 +112,7 @@ model.AddFunctionTool(tool);
 ---
 
 ### 5. Function Calling Behavior
-You can customize how Gemini interacts with your functions using the [[FunctionCallingBehaviour]](https://gunpal5.github.io/generative-ai/search.html?SearchText=FunctionCallingBehaviour) property of the `GenerativeModel`.
+You can customize how Gemini interacts with your functions using the [`FunctionCallingBehaviour`](https://gunpal5.github.io/generative-ai/search.html?SearchText=FunctionCallingBehaviour) property of the `GenerativeModel`.
 
 ```csharp
 model.FunctionCallingBehaviour = new FunctionCallingBehaviour 
