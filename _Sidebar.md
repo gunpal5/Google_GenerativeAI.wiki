@@ -1,8 +1,27 @@
-# Core Concepts:
+# Core Concepts
   - [Initialization](initialization)
   - [Authentication](authentication)
   - [Generate Content](Generate-Content)
   - [Streaming](streaming)
   - [Chat Session](Chat-Session)
   - [Embeddings](embeddings)
+
+# Features
+  - [Multimodal Features](Multimodal-Features)
+  - [JSON Mode](Json-Mode)
+  - [Function Calling](Function-Calling)
+
+# Integrations
+  - [Web Application Integration](Web-Application-Integration)
+  - [Microsoft IChatClient](microsoft-ichatclient)
+
+# Clients:
+  - [Files Client](Files-Client)
+  - [Model Client](Model-Client)
+  - [Cached Content Client](Cached-Content-Client)
+  ## Semantic Retrieval
+     - [Corpora Client](Corpora-Client)
+     - [Corpus Permission Client](Corpus-Permission-Client)
+     - [Document Client](Document-Client)
+     - [Chunk Client](Chunk-Client)
 
