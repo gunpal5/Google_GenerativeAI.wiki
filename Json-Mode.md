@@ -1,6 +1,6 @@
 # Working with JSON Mode
 
-**Parent Section:** Generating Content
+**Parent Section:** [Features](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
 
 ## Introduction
 The Google Generative AI SDK for C# simplifies working with JSON data returned by Gemini models. This page explains how to use the SDK's features for automatic and manual JSON handling.
