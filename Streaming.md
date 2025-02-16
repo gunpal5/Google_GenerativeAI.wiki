@@ -1,6 +1,6 @@
 # Generate Content (Streaming)
 
-**Parent Section:** [Core Concepts](https://github.com/gunpal5/Google_GenerativeAI/wiki)
+**Parent Section:** [Core Concepts](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
 
 ## Introduction
 
