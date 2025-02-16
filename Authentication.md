@@ -1,7 +1,3 @@
-# Authentication
-
-**Parent Section:** [Core Concepts](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
-
 ## Introduction
 
 For Vertex AI, an access token is generally required. While some parts of Google AI, such as semantic retrieval endpoints, also necessitate an access token. The Google_Generative SDK provides several ways to handle authentication and obtain the necessary authorization access token. This page outlines the authentication methods available for both Google AI and Vertex AI.
