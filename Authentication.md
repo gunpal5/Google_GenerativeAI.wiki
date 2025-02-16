@@ -24,7 +24,7 @@ The following authentication methods are supported:
 
 For API key authorization, developers can set the `GOOGLE_API_KEY` environment variable or provide the key directly to the constructor of the relevant client class (e.g. `VertexAI`, `GoogleAi`).
 
-For access token authorization, users can use the optional `authenticator` parameter in the client constructor. The `Google_GenerativeAI.Auth` package provides implementations for several authenticators:
+For access token authorization, users can use the optional `authenticator` parameter in the client constructor. The [`Google_GenerativeAI.Auth`](https://www.nuget.org/packages/Google_GenerativeAI.Auth) package provides implementations for several authenticators:
 
 - `GoogleCloudAdcAuthenticator`: For ADC authentication.
 - `GoogleOAuthAuthenticator`: For OAuth authentication.
