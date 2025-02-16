@@ -34,30 +34,30 @@ The following sections provide detailed information about the SDK's features and
 
 * **Core Concepts:**
     * [Initialization](initialization)
-    * [Authentication](authentication.md)
-    * [Generate Content](generate_content.md)
-    * [Streaming](streaming.md)
-    * [Chat Session](chat_session.md)
-    * [Embedding](embedding.md)
+    * [Authentication](authentication)
+    * [Generate Content](generate_content)
+    * [Streaming](streaming)
+    * [Chat Session](chat_session)
+    * [Embedding](embedding)
 
 * **Features:**
-    * [Multimodal Features](multimodal_features.md)
-    * [JSON Mode](json_mode.md)
-    * [Function Calling](function_calling.md)
+    * [Multimodal Features](multimodal_features)
+    * [JSON Mode](json_mode)
+    * [Function Calling](function_calling)
 
 * **Clients:**
-    * [Files Client](files_client.md)
-    * [Model Client](model_client.md)
-    * [Cached Content Client](cached_content_client.md)
-    * [Semantic Retrieval](semantic_retrieval.md)
-        * [Corpora Client](corpora_client.md)
-        * [Corpus Permission Client](corpus_permission_client.md)
-        * [Document Client](document_client.md)
-        * [Chunk Client](chunk_client.md)
+    * [Files Client](files_client)
+    * [Model Client](model_client)
+    * [Cached Content Client](cached_content_client)
+    * [Semantic Retrieval](semantic_retrieval)
+        * [Corpora Client](corpora_client)
+        * [Corpus Permission Client](corpus_permission_client)
+        * [Document Client](document_client)
+        * [Chunk Client](chunk_client)
 
 * **Integrations:**
-    * [Web Application Integration](web_application_integration.md)
-    * [Microsoft IChatClient](microsoft_ichatclient.md)
+    * [Web Application Integration](web_application_integration)
+    * [Microsoft IChatClient](microsoft_ichatclient)
 
 ## Contributing
 
