@@ -26,8 +26,8 @@ The `StartChat` method accepts several optional parameters:
 ```csharp
 var history = new List<Content>
 {
-    RequestExtensions.FormatGenerateContentInput("Hello!",Roles.User),
-    RequestExtensions.FormatGenerateContentInput("Hi there! How can I help you?",Roles.Model),
+    new Content("Hello!", Roles.User),
+    new Content("Hi there! How can I help you?", Roles.Model)
 };
 
 ChatSession sessionWithHistory = client.StartChat(history: history);
