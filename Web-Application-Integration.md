@@ -161,7 +161,8 @@ public class MyController : Controller
 
     public async Task<IActionResult> GenerateText(string prompt)
     {
-        var response = await _generativeAIService.GenerateContentAsync(new Content(prompt));
+        var model = _generativeAIService.CreateInstance('gemini-1.5-flash');
+        var response = await model .GenerateContentAsync(prompt);
         //... process the response
     }
 }
