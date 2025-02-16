@@ -1,7 +1,3 @@
-# Chat Sessions
-
-**Parent Section:** Core Concepts
-
 ## Introduction
 
 This page explains how to create and use chat sessions with the Google Generative AI C# SDK. Chat sessions provide a way to maintain context and history across multiple interactions with the model, allowing for more natural and engaging conversations. You interact with a chat session using the familiar `GenerateContentAsync` and `StreamContentAsync` methods, leveraging the session's built-in history management.
