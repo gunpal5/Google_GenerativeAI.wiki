@@ -38,7 +38,7 @@ The following sections provide detailed information about the SDK's features and
     * [Generate Content](Generate-Content)
     * [Streaming](streaming)
     * [Chat Session](Chat-Session)
-    * [Embedding](embedding)
+    * [Embeddings](embeddings)
 
 * **Features:**
     * [Multimodal Features](Multimodal-Features)
