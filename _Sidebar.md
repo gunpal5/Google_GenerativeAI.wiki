@@ -19,7 +19,7 @@
   - [Files Client](Files-Client)
   - [Model Client](Model-Client)
   - [Cached Content Client](Cached-Content-Client)
-  ## Semantic Retrieval
+  - Semantic Retrieval
      - [Corpora Client](Corpora-Client)
      - [Corpus Permission Client](Corpus-Permission-Client)
      - [Document Client](Document-Client)
