@@ -1,7 +1,3 @@
-# Generate Content (Streaming)
-
-**Parent Section:** [Core Concepts](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
-
 ## Introduction
 
 This page explains how to stream content generation results using the Google Generative AI C# SDK. Streaming allows you to receive results incrementally as they are generated, which can be useful for displaying content in real-time or handling large responses. This page will detail the available `StreamContentAsync` methods and provide examples for each.
