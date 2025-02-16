@@ -1,7 +1,3 @@
-# Documents Client
-
-**Parent Section:** [Semantic Retrieval](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
-
 ## Introduction
 
 The `DocumentsClient` provides methods for interacting with the Gemini API's Documents endpoint. This allows you to create, manage, and query documents within a corpus. Documents are the individual units of content within a corpus, containing the text that will be used for semantic search.
