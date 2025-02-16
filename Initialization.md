@@ -1,6 +1,6 @@
 # Initialization
 
-[**Parent Section:**](https://github.com/gunpal5/Google_GenerativeAI/wiki) Core Concepts
+**Parent Section:** [Core Concepts](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
 
 This page describes how to initialize the C# Generative AI SDK to interact with Google's Generative AI models, including Gemini. The library supports initialization using environment variables or manual initialization through constructors and platform adapters.
 
