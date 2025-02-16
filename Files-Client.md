@@ -1,6 +1,3 @@
-# Files Client
-**Parent Section:** [Clients](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
-
 ## Introduction
 
 The `FileClient` provides functionality to upload, retrieve, and manage files for use with Gemini models. This page explains how to use the `FileClient` to interact with the Gemini Files API.
