@@ -1,7 +1,3 @@
-# CorpusPermission Client
-
-**Parent Section:** [Semantic Retrieval](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
-
 ## Introduction
 
 The `CorpusPermissionClient` provides methods for interacting with the Gemini API's Corpus Permissions endpoint. This allows you to manage access control for corpora by granting and revoking permissions for users or groups. This is essential for controlling who can access and modify your corpora.
