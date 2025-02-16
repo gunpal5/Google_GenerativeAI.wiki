@@ -12,8 +12,8 @@ Integrating functions with Gemini involves several steps: defining the function 
 
 ### 1. Defining the Function Interface
 Create an interface that defines the functions you want to expose to Gemini.  
-Use the [GenerateJsonSchema] attribute from the `GenerativeAI.Tools` package on your interface.  
-Add [[Description]](https://gunpal5.github.io/generative-ai/search.html?SearchText=Description) attributes to your functions and their parameters to provide Gemini with information about their purpose.
+Use the `GenerateJsonSchema` attribute from the `GenerativeAI.Tools` package on your interface.  
+Add `Description` attributes to your functions and their parameters to provide Gemini with information about their purpose.
 
 ```csharp
 using GenerativeAI.Tools;
@@ -51,7 +51,7 @@ public class Weather
     public string Description { get; set; } = string.Empty;
 }
 ```
-This example defines an interface `IWeatherFunctions` with two methods: `GetCurrentWeather` and `GetCurrentWeatherAsync`. The `[Description]` attributes provide context for Gemini. The `Unit` enum and `Weather` class define the data structures used by the functions.
+This example defines an interface `IWeatherFunctions` with two methods: `GetCurrentWeather` and `GetCurrentWeatherAsync`. The `Description` attributes provide context for Gemini. The `Unit` enum and `Weather` class define the data structures used by the functions.
 
 ---
 
@@ -90,7 +90,7 @@ This example implements the `IWeatherFunctions` interface. The methods provide p
 ---
 
 ### 3. Creating Tools and Calls
-Use the [[AsTools]](https://gunpal5.github.io/generative-ai/search.html?SearchText=AsTools) and [[AsCalls]](https://gunpal5.github.io/generative-ai/search.html?SearchText=AsCalls) extension methods (from the `GenerativeAI.Tools` package) on an instance of your implemented class to create the necessary tools and calls objects. Then create a `GenericFunctionTool` instance, passing the tools and calls.
+Use the `AsTools` and `AsCalls` extension methods (from the `GenerativeAI.Tools` package) on an instance of your implemented class to create the necessary tools and calls objects. Then create a `GenericFunctionTool` instance, passing the tools and calls.
 
 ```csharp
 var service = new WeatherService();
@@ -150,7 +150,7 @@ Gemini will analyze the request and, based on the descriptions you provided, may
 ---
 
 ## API Reference
-- [[GenericFunctionTool]](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenericFunctionTool)  
-- [[AddFunctionTool]](https://gunpal5.github.io/generative-ai/search.html?SearchText=AddFunctionTool)  
-- [[FunctionCallingBehaviour]](https://gunpal5.github.io/generative-ai/search.html?SearchText=FunctionCallingBehaviour)  
-- [[GenerateContentAsync]](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateContentAsync)
+- [GenericFunctionTool](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenericFunctionTool)  
+- [AddFunctionTool](https://gunpal5.github.io/generative-ai/search.html?SearchText=AddFunctionTool)  
+- [FunctionCallingBehaviour](https://gunpal5.github.io/generative-ai/search.html?SearchText=FunctionCallingBehaviour)  
+- [GenerateContentAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateContentAsync)
