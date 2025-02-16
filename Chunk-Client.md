@@ -1,6 +1,6 @@
 # Chunk Client
 
-**Parent Section:** [Link to Parent Section (if applicable)]
+**Parent Section:** [Clients](https://github.com/gunpal5/Google_GenerativeAI/wiki#documentation)
 
 ## Introduction
 
