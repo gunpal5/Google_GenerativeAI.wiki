@@ -126,9 +126,9 @@ public void ConfigureServices(IServiceCollection services)
 # Authentication
 The **Google_GenerativeAI.Web** package also provides extension methods to configure authentication for the Generative AI services:
 
-- `WithGoogleAdcAuthentication`: Configures the Google Application Default Credentials (ADC) for authentication.  
-- `WithGoogleServiceAuthentication`: Configures authentication using a Google Service Account.  
-- `WithGoogleOAuthAuthentication`: Configures authentication using Google OAuth.
+- `WithAdc`: Configures the Google Application Default Credentials (ADC) for authentication.  
+- `WithServiceAccount`: Configures authentication using a Google Service Account.  
+- `WithOAuth`: Configures authentication using Google OAuth.
 
 ```csharp
 using GenerativeAI.Web;
@@ -136,7 +136,7 @@ using GenerativeAI.Web;
 public void ConfigureServices(IServiceCollection services)
 {
     services.AddGenerativeAI()
-          .WithGoogleServiceAuthentication("path/to/your/service_account.json");
+          .WithServiceAccount("path/to/your/service_account.json");
     //... other services
 }
 ```
