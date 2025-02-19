@@ -15,6 +15,9 @@
   - [Web Application Integration](Web-Application-Integration)
   - [Microsoft IChatClient](microsoft-ichatclient)
 
+# Tutorials
+  - [Semantic Search Retrieval with Google AQA](https://github.com/gunpal5/Google_GenerativeAI/wiki/Semantic-Search-Retrieval-with-Google-AQA)
+
 # Clients:
   - [Files Client](Files-Client)
   - [Model Client](Model-Client)
