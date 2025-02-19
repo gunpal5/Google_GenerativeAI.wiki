@@ -30,7 +30,7 @@ This guide walks you through setting up semantic search retrieval using Google�
 - **Semantic search** goes deeper. It understands the meaning and context of both the search query and the documents.  
 - It uses techniques like embeddings (vector representations of text) to find documents that are semantically similar to the query, even if they don’t share the exact same keywords.
 
-### Google AQA (Answer Question Anything):
+### Google AQA (Attributed Question-Answering):
 - This model is specifically designed for semantic search and question answering.  
 - It’s good at:  
   - Understanding the intent of a question.  
