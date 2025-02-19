@@ -46,7 +46,7 @@ This tutorial shows you how to build a simple RAG system using Google AQA.
 
 1. **C# Project**: A new or existing .NET console application.  
 2. **NuGet Packages**:  
-   - GenerativeAI  
+   - Google_GenerativeAI  
    - DocumentChunker  
 
 ---
