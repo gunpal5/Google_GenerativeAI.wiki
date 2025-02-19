@@ -57,9 +57,8 @@ This tutorial shows you how to build a simple RAG system using Google AQA.
 1. Open the [Google Cloud Console](https://console.cloud.google.com/).  
 2. Go to “IAM & Admin” → “Service accounts”.  
 3. Create/Use a service account.  
-4. Grant “Generative Language User” role (or equivalent).  
-5. Create and download a JSON key.  
-6. **Environment Variable**: Set `Google_Service_Account_Json` to the JSON key file’s full path.
+4. Create and download a JSON key.  
+5. **Environment Variable**: Set `Google_Service_Account_Json` to the JSON key file’s full path.
 
 ---
 
