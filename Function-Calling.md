@@ -35,6 +35,8 @@ var func = (async ([Description("Request to query student record")] QueryStudent
 });
 
 var quickFt = new QuickTool(func, "GetStudentRecordAsync", "Return student record for the year");
+//Use QuickTools([F1, F2, F3]) for multiple methods 
+
 var model = new GenerativeModel(GetTestGooglePlatform(), GoogleAIModels.Gemini2Flash);
 
 model.AddFunctionTool(quickFt);
@@ -52,7 +54,7 @@ Define functions directly from methods using the `FunctionToolAttribute`. The co
 [System.ComponentModel.Description("Get book page content")]
 public static Task<string> GetBookPageContentAsync(string bookName, int bookPageNumber, CancellationToken cancellationToken = default)
 {
-    return Task.FromResult("this is a cool weather out there, and I am stuck at home.");
+    return there is a nice weather outside, and I am stuck at home.");
 }
 
 var model = new GenerativeModel(GetTestGooglePlatform(), GoogleAIModels.Gemini2Flash);
