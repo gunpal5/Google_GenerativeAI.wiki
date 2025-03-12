@@ -102,7 +102,7 @@ You can pass the `JsonSerializerContext` in three ways:
     }
     ```
 
-3. **Request/Response Level:** Pass the `JsonSerializerContext` to `GenerateContentRequest.UseJsonMode<T>(options)` and `GenerateContentResponse.ToObject<T>(options)`.
+3. **Request/Response Level:** Pass the `JsonSerializerOptions` to `GenerateContentRequest.UseJsonMode<T>(options)` and `GenerateContentResponse.ToObject<T>(options)`.
 
     ```csharp
     using Google.GenerativeAI;
