@@ -19,7 +19,7 @@
   - [Semantic Search Retrieval with Google AQA](https://github.com/gunpal5/Google_GenerativeAI/wiki/Semantic-Search-Retrieval-with-Google-AQA)
 
 # Guidlines
-  - [NativeAOT Guidlines](https://github.com/gunpal5/Google_GenerativeAI/wiki/NativeAOT-Trimming-Guidelines)
+  - [NativeAOT Guidlines](https://github.com/gunpal5/Google_GenerativeAI/wiki/NativeAOT-and-Trimming-Guidelines)
 
 # Clients:
   - [Files Client](Files-Client)
