@@ -52,7 +52,7 @@ The following sections provide detailed information about the SDK's features and
     * [Semantic Search Retrieval with Google AQA](Semantic-Search-Retrieval-with-Google-AQA)
 
 * **Guidlines:**   
-    * [NativeAOT Guidlines](NativeAOT-Trimming-Guidelines)
+    * [NativeAOT Guidlines](NativeAOT-and-Trimming-Guidelines)
 
 * **Clients:**
     * [Files Client](Files-Client)
