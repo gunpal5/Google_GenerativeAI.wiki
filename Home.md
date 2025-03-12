@@ -48,6 +48,11 @@ The following sections provide detailed information about the SDK's features and
 * **Integrations:**
     * [Web Application Integration](Web-Application-Integration)
     * [Microsoft IChatClient](microsoft-ichatclient)
+* **Tutorials**
+    * [Semantic Search Retrieval with Google AQA](Semantic-Search-Retrieval-with-Google-AQA)
+
+* **Guidlines:**   
+    * [NativeAOT Guidlines](NativeAOT-Trimming-Guidelines)
 
 * **Clients:**
     * [Files Client](Files-Client)
