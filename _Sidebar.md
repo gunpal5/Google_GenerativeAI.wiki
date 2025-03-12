@@ -17,6 +17,7 @@
 
 # Tutorials
   - [Semantic Search Retrieval with Google AQA](https://github.com/gunpal5/Google_GenerativeAI/wiki/Semantic-Search-Retrieval-with-Google-AQA)
+  - [Vertex RAG Engine](https://github.com/gunpal5/Google_GenerativeAI/wiki/Vertex-RAG-Engine)
 
 # Guidelines
   - [NativeAOT/Trimming Guidelines](https://github.com/gunpal5/Google_GenerativeAI/wiki/NativeAOT-and-Trimming-Guidelines)
