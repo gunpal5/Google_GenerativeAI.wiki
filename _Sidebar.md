@@ -10,6 +10,8 @@
   - [Multimodal Features](Multimodal-Features)
   - [JSON Mode](Json-Mode)
   - [Function Calling](Function-Calling)
+  - [Model Context Protocol](MCP-(Model-Context-Protocol)-Integration)
+
 
 # Integrations
   - [Web Application Integration](Web-Application-Integration)
