@@ -6,7 +6,7 @@ The **Google_GenerativeAI.Microsoft** package implements the [Microsoft.Extensio
 |---|---|---|
 | `IChatClient` | `GenerativeAIChatClient` | `GenerativeModel` |
 | `IEmbeddingGenerator<string, Embedding<float>>` | `GenerativeAIEmbeddingGenerator` | `EmbeddingModel` (see [Embeddings](Embeddings)) |
-| `IImageGenerator` | `GenerativeAIImageGenerator` (Gemini image models), `GenerativeAIImagenGenerator` (Imagen, Vertex AI only) | see [Image Generation](Image-Generation) |
+| `IImageGenerator` | `GenerativeAIImageGenerator` (Gemini image models), `GenerativeAIImagenGenerator` (obsolete: Imagen is retired) | see [Image Generation](Image-Generation) |
 
 ## Installation
 

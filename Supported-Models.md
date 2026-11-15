@@ -91,8 +91,8 @@ See [Multimodal Live API](Multimodal-Live-API).
 | `Gemini3ProImage` | `models/gemini-3-pro-image` | GA |
 | `Gemini25FlashImage` | `models/gemini-2.5-flash-image` | Shutdown scheduled March 15, 2027 |
 
-All Imagen models are shut down on the Gemini API, so use the Gemini image models above. Imagen still works on Vertex AI
-(see `VertexAIModels.Imagen` below). See [Image Generation](Image-Generation).
+All Imagen models are retired, on the Gemini API and (since June 30, 2026) on Vertex AI, so use the Gemini image
+models above. See [Image Generation](Image-Generation).
 
 ### Video generation (`GoogleAIModels.Video`)
 
@@ -185,9 +185,11 @@ marked `[Obsolete]` in this class, but many of them are retired on Vertex AI as 
 On Vertex AI, the SDK sends Gemini and model-as-a-service embedding models to `embedContent`/`batchEmbedContents`.
 It sends other text embedding models, such as `text-embedding-005`, gecko and multilingual, to `predict`.
 
-### `VertexAIModels.Imagen`
+### `VertexAIModels.Imagen` (retired)
 
-`Imagen4Generate001`, `Imagen4UltraGenerate001`, `Imagen4FastGenerate001`, `Imagen4GeneratePreview0606`,
+Vertex AI retired all Imagen models on June 30, 2026, and the whole class is `[Obsolete]`. Google's recommended
+replacement is a Gemini image model, such as `VertexAIModels.Gemini.GeminiNanoBanana21` or `Gemini3ProImage`. The
+retired constants are `Imagen4Generate001`, `Imagen4UltraGenerate001`, `Imagen4FastGenerate001`, `Imagen4GeneratePreview0606`,
 `Imagen4UltraGeneratePreview0606`, `Imagen3Generate001`, `Imagen3FastGenerate001`, `Imagen3Generate002`,
 `Imagen3Capability001` (editing and customization), and `ImageGeneration006`/`005`/`002`.
 Their IDs are the same strings without a prefix, for example `imagen-4.0-generate-001`.

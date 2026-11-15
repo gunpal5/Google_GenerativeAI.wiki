@@ -107,7 +107,7 @@ Previous release: 3.6.9.
 
 ## Model and platform changes
 
-- **Imagen retired on the Gemini API:** use the Gemini image models. Imagen still works on Vertex AI.
+- **Imagen retired:** Google retired Imagen on the Gemini API and, on June 30, 2026, on Vertex AI. `ImagenModel`, `GenAI.CreateImageModel`, `GenerativeAIImagenGenerator` and the Imagen model constants are marked `[Obsolete]`; use the Gemini image models and `GenerativeAIImageGenerator`.
 - **Veo retired on the Gemini API:** `VideoGenerationModel` now throws `NotSupportedException` on the Gemini API. Use
   Veo on Vertex AI or Gemini Omni.
 - **Retired and deprecated model constants** are `[Obsolete]` with replacement guidance. `text-embedding-004`, the

@@ -126,7 +126,7 @@ compiler **warning CS0618**, which **breaks the build if you use `TreatWarningsA
 | `GoogleAIModels.Gemini25FlashImagePreview` | `GeminiNanoBanana21` |
 | `GoogleAIModels.Gemini25FlashPreviewTts` / `Gemini25ProPreviewTts` | `Gemini38FlashTts` |
 | `GoogleAIModels.TextEmbedding` (`text-embedding-004`) | `GeminiEmbedding2` or `GeminiEmbedding` |
-| `GoogleAIModels.Imagen.Imagen4Generate001` (and other Imagen on the Gemini API) | `GeminiNanoBanana21` (or Imagen on Vertex AI) |
+| `GoogleAIModels.Imagen.Imagen4Generate001` (and other Imagen on the Gemini API) | `GeminiNanoBanana21` |
 | `GoogleAIModels.Video.Veo*` | `GoogleAIModels.Video.GeminiOmni12Flash` through the Interactions API, or Veo on Vertex AI |
 | `GoogleAIModels.Aqa` | [File Search](File-Search) or [Vertex RAG Engine](Vertex-RAG-Engine) |
 
@@ -214,7 +214,7 @@ that binds to these constructors. See [Configuration and Error Handling](Configu
 | Microsoft.Extensions.AI chat client | The model's function-call turn was added once per call, which broke parallel calls. Streaming only looked for function calls in the last chunk | Fixed: one model turn, and parts collected across the whole stream |
 | `RemoteFileContent` (MEAI) | Sent an empty file URI when the remote file had none | Throws `InvalidOperationException` ("upload the file before referencing it") |
 | `MultiModalLiveClient` | Exceptions in the message handler (including your event handlers) could crash the process. Reconnects didn't re-send setup. `SafetySettings` were not sent | Exceptions go to `ErrorOccurred`. Setup is re-sent after a reconnect, resuming with the last handle (`ResendSetupOnReconnect`, default `true`). `SafetySettings` are sent. New `TurnCompleted` event |
-| Imagen through MEAI (`GenerativeAIImagenGenerator`) | Default `Imagen3Generate002` | Same default (it is shut down on the Gemini API). Pass a Vertex model, or use `GenerativeAIImageGenerator` with `GeminiNanoBanana21` |
+| Imagen through MEAI (`GenerativeAIImagenGenerator`) | Default `Imagen3Generate002` | `[Obsolete]`: every Imagen model is retired (Vertex AI on June 30, 2026). Use `GenerativeAIImageGenerator`, which defaults to `GeminiNanoBanana21` |
 
 ---
 

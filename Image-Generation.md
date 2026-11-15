@@ -2,7 +2,7 @@
 
 Gemini's native image models (the "Nano Banana" family) create and edit images through the normal `generateContent` call: you send text, optionally with images, and the response contains image parts. This works on both the Gemini API and Vertex AI.
 
-The older Imagen models are **retired on the Gemini API**. The SDK still supports Imagen through `ImagenModel` on **Vertex AI only**.
+The older **Imagen models are retired** on both the Gemini API and Vertex AI (Vertex AI retired them on June 30, 2026). Use the Gemini image models described on this page.
 
 **NuGet packages**
 
@@ -124,37 +124,20 @@ foreach (var image in result.Contents.OfType<DataContent>())
 
 With `GenerativeAIChatClient` you can also get images from a chat by setting `AdditionalPropertiesKeys.ResponseModalities` and the `ImageConfig*` keys in `ChatOptions.AdditionalProperties` (see [Microsoft.Extensions.AI IChatClient](Microsoft.Extensions.AI-IChatClient-Implementation#gemini-specific-options)).
 
-## Imagen on Vertex AI
+## Imagen (retired)
 
-Imagen models are shut down on the Gemini API, and the `GoogleAIModels.Imagen` constants are kept only for compatibility. On **Vertex AI**, `ImagenModel` (namespace `GenerativeAI.Clients`) still calls Imagen's `predict` endpoint.
+Google has retired every Imagen model: on the Gemini API, and on Vertex AI on June 30, 2026, where Google names
+`gemini-2.5-flash-image` as the replacement. The SDK's Imagen APIs are therefore marked `[Obsolete]` and produce
+warning `CS0618`:
 
-```csharp
-using GenerativeAI;
-using GenerativeAI.Authenticators; // Google_GenerativeAI.Auth package
-using GenerativeAI.Types;
+| Obsolete API | Use instead |
+|---|---|
+| `ImagenModel`, `GenAI.CreateImageModel(...)` | `CreateGenerativeModel` with a Gemini image model and the `IMAGE` response modality (see above) |
+| `GenerativeAIImagenGenerator` (Microsoft.Extensions.AI) | `GenerativeAIImageGenerator` |
+| `GoogleAIModels.Imagen.*`, `VertexAIModels.Imagen.*` | `GoogleAIModels.GeminiNanoBanana21`, `Gemini3ProImage` or `Gemini31FlashImage`, and the matching `VertexAIModels.Gemini` constants |
 
-var vertexAi = new VertexAI(
-    projectId: "your-project-id",
-    region: "us-central1",
-    authenticator: new GoogleServiceAccountAuthenticator("service-account.json"));
-
-var imagen = vertexAi.CreateImageModel(VertexAIModels.Imagen.Imagen4Generate001);
-
-var response = await imagen.GenerateImagesAsync(
-    "A dog catching a ball",
-    parameters: new ImageGenerationParameters { SampleCount = 1, AspectRatio = "16:9" });
-
-foreach (var prediction in response?.Predictions ?? new List<VisionGenerativeModelResult>())
-{
-    if (prediction.BytesBase64Encoded is { } data)
-        await File.WriteAllBytesAsync("dog.png", Convert.FromBase64String(data));
-}
-```
-
-- `GenerateImagesAsync(string prompt, ImageSource? imageSource = null, ImageGenerationParameters? parameters = null, CancellationToken cancellationToken = default)`, or pass a full `GenerateImageRequest`.
-- `ImageGenerationParameters` also has `Seed`, `EnhancePrompt`, `NegativePrompt`, `OutputOptions`, `SampleImageStyle`, `PersonGeneration`, `SafetySetting`, `AddWatermark`, `StorageUri`, `Mode` and `UpscaleConfig`.
-- Vertex AI Imagen constants: `VertexAIModels.Imagen.Imagen4Generate001`, `Imagen4UltraGenerate001`, `Imagen4FastGenerate001`, `Imagen3Generate002`, `Imagen3Capability001` and others.
-- `GenerativeAIImagenGenerator(GenAI genai, string modelName)` exposes Imagen as an MEAI `IImageGenerator`; pass a `VertexAI` instance and a Vertex Imagen model name. Its default model is a retired Gemini API Imagen model, so always pass `modelName`.
+Requests to Imagen models fail with an `ApiException` (HTTP 404), so migrate any remaining Imagen code to the Gemini
+image models.
 
 ### Legacy: image captioning and visual question answering
 
