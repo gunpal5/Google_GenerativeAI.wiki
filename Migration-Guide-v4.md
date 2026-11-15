@@ -163,6 +163,27 @@ those objects were always empty. The old properties still exist but are `[Obsole
 `SessionResumptionStatus` is also `[Obsolete]`. `MultiModalLiveClient.LastSessionResumptionHandle` now tracks the
 latest handle for you.
 
+#### Live API message types renamed to match the official SDKs
+
+The `Bidi*` Live API message types now use the same names as the official Google GenAI SDKs (python-genai). Only
+the .NET type names changed; the JSON sent over the WebSocket is identical. Rename any references in your code:
+
+| v3.x | v4 |
+|---|---|
+| `BidiClientPayload` | `LiveClientMessage` |
+| `BidiGenerateContentSetup` | `LiveClientSetup` |
+| `BidiGenerateContentClientContent` | `LiveClientContent` |
+| `BidiGenerateContentRealtimeInput` | `LiveClientRealtimeInput` |
+| `BidiGenerateContentToolResponse` | `LiveClientToolResponse` |
+| `BidiGenerateContentContextUpdate` | `LiveClientContextUpdate` |
+| `BidiResponsePayload` | `LiveServerMessage` |
+| `BidiGenerateContentServerContent` | `LiveServerContent` |
+| `BidiGenerateContentSetupComplete` | `LiveServerSetupComplete` |
+| `BidiGenerateContentToolCall` | `LiveServerToolCall` |
+| `BidiGenerateContentToolCallCancellation` | `LiveServerToolCallCancellation` |
+
+The most common change is in `MessageReceived` handlers, where `e.Payload` is now a `LiveServerMessage`.
+
 ### 2.7 Parameter rename on `IPlatformAdapter.GetBaseUrl`
 
 `GetBaseUrl(bool appendVesion, ...)` was renamed to `GetBaseUrl(bool appendVersion, ...)`. Only callers that pass

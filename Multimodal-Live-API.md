@@ -75,7 +75,7 @@ client.OutputTranscriptionReceived += (_, t) => Console.Write(t.Text);
 client.InputTranscriptionReceived += (_, t) => Console.WriteLine($"You said: {t.Text}");
 client.TurnCompleted += (_, _) => Console.WriteLine("\n[turn complete]");
 client.GenerationInterrupted += (_, _) => StopPlayback();                           // the user barged in
-client.MessageReceived += (_, e) => { /* raw BidiResponsePayload in e.Payload */ };
+client.MessageReceived += (_, e) => { /* raw LiveServerMessage in e.Payload */ };
 client.GoAwayReceived += (_, goAway) => Console.WriteLine($"Server closing soon, time left: {goAway.TimeLeft}");
 client.SessionResumableUpdateReceived += (_, update) => { /* update.NewHandle, update.Resumable */ };
 ```
@@ -106,9 +106,9 @@ await client.SendVideoFrameAsync(jpegBytes);
 await client.DisconnectAsync();
 ```
 
-For full control, use `SendClientContentAsync(BidiGenerateContentClientContent)`,
-`SendRealtimeInputAsync(BidiGenerateContentRealtimeInput)`, `SendToolResponseAsync(...)` and
-`SendSetupAsync(BidiGenerateContentSetup)` (call `ConnectAsync(autoSendSetup: false)` first).
+For full control, use `SendClientContentAsync(LiveClientContent)`,
+`SendRealtimeInputAsync(LiveClientRealtimeInput)`, `SendToolResponseAsync(...)` and
+`SendSetupAsync(LiveClientSetup)` (call `ConnectAsync(autoSendSetup: false)` first).
 
 ## Function calling and built-in tools
 
@@ -215,7 +215,7 @@ AuthToken token = await tokens.CreateAsync(new CreateAuthTokenConfig
     Uses = 1,
     ExpireTime = DateTime.UtcNow.AddMinutes(10),
     NewSessionExpireTime = DateTime.UtcNow.AddMinutes(2),
-    LiveConnectConstraints = new BidiGenerateContentSetup
+    LiveConnectConstraints = new LiveClientSetup
     {
         Model = GoogleAIModels.Gemini38Live,
         GenerationConfig = config
