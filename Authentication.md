@@ -1,103 +1,147 @@
-## Introduction
+This page covers the ways the SDK can authenticate with the Gemini Developer API (`GoogleAi`) and Vertex AI (`VertexAI`). For constructors and environment variables, see [Initialization](Initialization).
 
-For Vertex AI, an access token is generally required. While some parts of Google AI, such as semantic retrieval endpoints, also necessitate an access token. The Google_Generative SDK provides several ways to handle authentication and obtain the necessary authorization access token. This page outlines the authentication methods available for both Google AI and Vertex AI.
+## Overview
 
-## Details
+| Platform | Method | Package |
+|---|---|---|
+| Gemini API | API key (constructor or `GOOGLE_API_KEY`) | `Google_GenerativeAI` |
+| Gemini API | OAuth access token / authenticator (tuning, semantic retrieval) | `Google_GenerativeAI` (+ `Google_GenerativeAI.Auth` for authenticators) |
+| Vertex AI | Application Default Credentials (`GoogleCloudAdcAuthenticator`) | `Google_GenerativeAI` |
+| Vertex AI | Access token (constructor or `GOOGLE_ACCESS_TOKEN`) | `Google_GenerativeAI` |
+| Vertex AI | OAuth user flow (`GoogleOAuthAuthenticator`) | `Google_GenerativeAI.Auth` |
+| Vertex AI | Service account (`GoogleServiceAccountAuthenticator`) | `Google_GenerativeAI.Auth` |
+| Vertex AI | Express mode with an API key | `Google_GenerativeAI` |
 
-The following authentication methods are supported:
+Authenticators implement `IGoogleAuthenticator` (namespace `GenerativeAI.Core`). The concrete classes are in the `GenerativeAI.Authenticators` namespace. Pass one through the `authenticator` parameter of `VertexAI`, `VertexAIModel`, `GoogleAIPlatformAdapter` or `VertextPlatformAdapter`. The SDK then gets, validates and refreshes access tokens for you.
 
-**Google AI:**
+```bash
+dotnet add package Google_GenerativeAI.Auth   # only for OAuth / service-account authenticators
+```
 
-- **Authentication with an API key:** This is the simplest method. Developers can provide the API key as an environment variable (`GOOGLE_API_KEY`) or pass it directly to the constructor of the relevant client class (e.g., `GoogleAi`).
-- **Authentication with OAuth:** Required for accessing tuned models and semantic retrieval endpoints. This method involves obtaining an access token through the OAuth 2.0 flow.
+## Gemini API
 
-**Vertex AI:**
-
-- **Authentication with Application Default Credentials (ADC):** ADC automatically discovers credentials from the environment (e.g., gcloud, environment variables). This is often the recommended approach for development and local testing.
-- **Authentication with OAuth:** Uses the `Google_GenerativeAI.Auth` package. This allows for programmatic OAuth 2.0 flow.
-- **Authentication with Service Account:** Uses the `Google_GenerativeAI.Auth` package. This is suitable for server-side applications where a service account's credentials are used to obtain an access token.
-- **Express Mode with an API key:** A simplified method for using an API key with Vertex AI. This is enabled by passing the `apiKey` and `expressMode = true` options to the `VertexAI` constructor.
-
-For API key authorization, developers can set the `GOOGLE_API_KEY` environment variable or provide the key directly to the constructor of the relevant client class (e.g. `VertexAI`, `GoogleAi`).
-
-For access token authorization, users can use the optional `authenticator` parameter in the client constructor. The [`Google_GenerativeAI.Auth`](https://www.nuget.org/packages/Google_GenerativeAI.Auth) package provides implementations for several authenticators:
-
-- `GoogleCloudAdcAuthenticator`: For ADC authentication.
-- `GoogleOAuthAuthenticator`: For OAuth authentication.
-- `GoogleServiceAccountAuthenticator`: For service account authentication.
-
-Users can pass an instance of the chosen authenticator to the `authenticator` named parameter of the appropriate class constructor, such as `GoogleAi`, `VertexAI`, or the platform adapter classes like `VertexPlatformAdapter` or `GoogleAIPlatformAdapter`.
-
-## Example(s)
-
-**API Key Authentication (Google AI):**
+### API key
 
 ```csharp
-// Setting API Key as Environment Variable
+using GenerativeAI;
+
+// From the environment
 Environment.SetEnvironmentVariable("GOOGLE_API_KEY", "YOUR_API_KEY");
+var ai = new GoogleAi();
 
-// Using GoogleAi client
-var googleAiClient = new GoogleAi(); // API Key will be picked up from the environment variable
-
-// Or pass it to the client constructor
-var googleAiClient = new GoogleAi("YOUR_API_KEY");
+// Or explicitly
+var ai2 = new GoogleAi("YOUR_API_KEY");
 ```
 
-**ADC Authentication (Vertex AI):**
+If neither is available, `GoogleAIPlatformAdapter` throws `ArgumentException("API Key is required for Google Gemini AI.")`.
+
+### OAuth access token (tuned models, semantic retrieval)
+
+Some Gemini API endpoints need an OAuth access token in addition to the API key:
 
 ```csharp
-// Using ADC authentication
-var vertexAIClient = new VertexAI(authenticator: new GoogleCloudAdcAuthenticator());
+// A token you already have
+var ai = new GoogleAi("YOUR_API_KEY", accessToken: "YOUR_ACCESS_TOKEN");
 
-// Or using VertexPlatformAdapter
-var platformAdapter = new VertexPlatformAdapter(authenticator: new GoogleCloudAdcAuthenticator());
-var vertexAIClient = new VertexAI(platformAdapter);
+// Or an authenticator that gets and refreshes tokens
+using GenerativeAI.Authenticators;
+
+var adapter = new GoogleAIPlatformAdapter("YOUR_API_KEY",
+    authenticator: new GoogleServiceAccountAuthenticator("path/to/service_account.json"));
+var ai3 = new GoogleAi(adapter);
 ```
 
-**OAuth Authentication (Vertex AI):**
+`GoogleAi.CreateCorpusManager(authenticator)` and `GoogleAi.CreatSemanticRetrieverModel(modelName, authenticator: ...)` require an authenticator. See [Semantic Search Retrieval with Google AQA](Legacy-Semantic-Retrieval-(AQA)).
+
+## Vertex AI
+
+When you pass neither an authenticator nor an access token, Vertex AI uses **Application Default Credentials**. It looks for credentials in `GOOGLE_WEB_CREDENTIALS`, then `GOOGLE_APPLICATION_CREDENTIALS`, then the gcloud default file (`%APPDATA%/gcloud/application_default_credentials.json`, or the equivalent path on Linux and macOS).
+
+### Application Default Credentials (ADC)
+
+`GoogleCloudAdcAuthenticator` is part of the core package. It gets tokens by running `gcloud auth application-default print-access-token`, so the gcloud CLI must be installed and you must have run `gcloud auth application-default login`.
 
 ```csharp
-// Assuming you have obtained an access token
-string accessToken = "YOUR_ACCESS_TOKEN";
+using GenerativeAI;
+using GenerativeAI.Authenticators;
 
-var vertexAIClient = new VertexAI(authenticator: new GoogleOAuthAuthenticator(accessToken));
+var vertex = new VertexAI("your-project-id", "global",
+    authenticator: new GoogleCloudAdcAuthenticator());
 
-// Or using VertexPlatformAdapter
-var platformAdapter = new VertexPlatformAdapter(authenticator: new GoogleOAuthAuthenticator(accessToken));
-var vertexAIClient = new VertexAI(platformAdapter);
+// Equivalent, using the platform adapter
+var adapter = new VertextPlatformAdapter("your-project-id", "global",
+    new GoogleCloudAdcAuthenticator());
+var vertex2 = new VertexAI(adapter);
 ```
 
-**Service Account Authentication (Vertex AI):**
+### Access token
 
 ```csharp
-// Path to your service account JSON key file
-string serviceAccountKeyPath = "path/to/your/service_account.json";
-
-var vertexAIClient = new VertexAI(authenticator: new GoogleServiceAccountAuthenticator(serviceAccountKeyPath));
-
-// Or using VertexPlatformAdapter
-var platformAdapter = new VertexPlatformAdapter(authenticator: new GoogleServiceAccountAuthenticator(serviceAccountKeyPath));
-var vertexAIClient = new VertexAI(platformAdapter: platformAdapter);
+var vertex = new VertexAI("your-project-id", "global", accessToken: "YOUR_ACCESS_TOKEN");
+// or set GOOGLE_ACCESS_TOKEN
 ```
 
-**Express Mode Authentication (Vertex AI):**
+### Service account (`Google_GenerativeAI.Auth`)
 
 ```csharp
-string apiKey = "YOUR_API_KEY";
+using GenerativeAI.Authenticators;
 
-var vertexAIClient = new VertexAI(apiKey: apiKey, expressMode: true);
+// JSON key file (recommended)
+var authenticator = new GoogleServiceAccountAuthenticator("path/to/service_account.json");
+
+// Or a stream with the JSON key
+// var authenticator = new GoogleServiceAccountAuthenticator(File.OpenRead("service_account.json"));
+
+// Or service-account email + .p12 certificate (+ passphrase)
+// var authenticator = new GoogleServiceAccountAuthenticator("sa@project.iam.gserviceaccount.com", "key.p12", "notasecret");
+
+var vertex = new VertexAI("your-project-id", "global", authenticator: authenticator);
+
+// Or via the adapter
+var adapter = new VertextPlatformAdapter("your-project-id", "global", authenticator);
+var vertex2 = new VertexAI(platformAdapter: adapter);
 ```
+
+### OAuth user flow (`Google_GenerativeAI.Auth`)
+
+`GoogleOAuthAuthenticator` takes the path to an OAuth **client secret** JSON file (default `client_secret.json`). It runs the browser-based consent flow and stores the token in `token.json`.
+
+```csharp
+using GenerativeAI.Authenticators;
+
+var authenticator = new GoogleOAuthAuthenticator("path/to/client_secret.json");
+var vertex = new VertexAI("your-project-id", "global", authenticator: authenticator);
+```
+
+### Express mode (API key)
+
+```csharp
+var vertex = new VertexAI(expressMode: true, apiKey: "YOUR_API_KEY");
+```
+
+Express mode needs no project ID or OAuth token. It throws `ArgumentException` if no API key is passed and `GOOGLE_API_KEY` is not set.
+
+### Getting a token directly
+
+```csharp
+var token = await authenticator.GetAccessTokenAsync();
+Console.WriteLine(token?.AccessToken);
+```
+
+## Related Pages
+
+- [Initialization](Initialization)
+- [Web Application Integration](Web-Application-Integration)
+- [Vertex RAG Engine](Vertex-RAG-Engine)
 
 ## API Reference
 
-- [GoogleAi Class](https://gunpal5.github.io/generative-ai/search.html?SearchText=GoogleAi)  
-- [VertexAI Class](https://gunpal5.github.io/generative-ai/search.html?SearchText=VertexAI)  
-- [IPlatformAdapter](https://gunpal5.github.io/generative-ai/search.html?SearchText=IPlatformAdapter)  
-- [GoogleAIModels](https://gunpal5.github.io/generative-ai/search.html?SearchText=GoogleAIModels)  
-- [VertexAIModels](https://gunpal5.github.io/generative-ai/search.html?SearchText=VertexAIModels)  
-- [IGoogleAuthenticator Interface](https://gunpal5.github.io/generative-ai/search.html?SearchText=IGoogleAuthenticator)  
-- [GoogleCloudAdcAuthenticator Class](https://gunpal5.github.io/generative-ai/search.html?SearchText=GoogleCloudAdcAuthenticator)  
-- [GoogleOAuthAuthenticator Class](https://gunpal5.github.io/generative-ai/search.html?SearchText=GoogleOAuthAuthenticator)  
-- [GoogleServiceAccountAuthenticator Class](https://gunpal5.github.io/generative-ai/search.html?SearchText=GoogleServiceAccountAuthenticator)  
-- [VertexPlatformAdapter Class](https://gunpal5.github.io/generative-ai/search.html?SearchText=VertexPlatformAdapter)  
-- [GoogleAIPlatformAdapter Class](https://gunpal5.github.io/generative-ai/search.html?SearchText=GoogleAIPlatformAdapter)
+- [GoogleAi](https://gunpal5.github.io/generative-ai/search.html?SearchText=GoogleAi)
+- [VertexAI](https://gunpal5.github.io/generative-ai/search.html?SearchText=VertexAI)
+- [IPlatformAdapter](https://gunpal5.github.io/generative-ai/search.html?SearchText=IPlatformAdapter)
+- [IGoogleAuthenticator](https://gunpal5.github.io/generative-ai/search.html?SearchText=IGoogleAuthenticator)
+- [GoogleCloudAdcAuthenticator](https://gunpal5.github.io/generative-ai/search.html?SearchText=GoogleCloudAdcAuthenticator)
+- [GoogleOAuthAuthenticator](https://gunpal5.github.io/generative-ai/search.html?SearchText=GoogleOAuthAuthenticator)
+- [GoogleServiceAccountAuthenticator](https://gunpal5.github.io/generative-ai/search.html?SearchText=GoogleServiceAccountAuthenticator)
+- [VertextPlatformAdapter](https://gunpal5.github.io/generative-ai/search.html?SearchText=VertextPlatformAdapter)
+- [GoogleAIPlatformAdapter](https://gunpal5.github.io/generative-ai/search.html?SearchText=GoogleAIPlatformAdapter)

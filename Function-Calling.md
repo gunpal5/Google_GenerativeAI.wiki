@@ -1,112 +1,139 @@
-## Introduction
-Function calling allows you to extend the capabilities of Gemini by integrating your own custom functions. This feature lets Gemini call your code to retrieve information or perform actions based on user requests. This page explains how to define and use functions with Gemini using the Google Generative AI SDK for C#. This functionality requires the [`GenerativeAI.Tools`](https://www.nuget.org/packages/Google_GenerativeAI.Tools) NuGet package.
+# Function Calling
 
-## Details
-Google_GenerativeSDK supports several ways to define Function Tools. 
+Function calling lets Gemini call your own C# code to look up information or take actions. You describe your functions; the model decides when to call them; the SDK runs the call and sends the result back to the model, which then writes the final answer.
 
-  1. Reflection based QuickTool and QuickTools.
-  3. FunctionToolAttribute based Function Tools.
-  3. Interface Based Function Tools
+**NuGet packages**
 
-Integrating functions with Gemini involves several steps: defining the function (via interface, reflection, or attribute), creating tools and calls, and adding the tool to your `GenerativeModel`.
+```bash
+dotnet add package Google_GenerativeAI
+dotnet add package Google_GenerativeAI.Tools
+```
 
+`Google_GenerativeAI.Tools` brings in the [CSharpToJsonSchema](https://www.nuget.org/packages/CSharpToJsonSchema) source generator, which provides the `[FunctionTool]` and `[GenerateJsonSchema]` attributes (namespace `CSharpToJsonSchema`).
 
-### 1. Reflection based QuickTool and QuickTools.
-Quickly define function tools from methods using reflection. This approach simplifies the process of creating tools for simple functions.
+## Ways to define tools
+
+| Style | Main types | NativeAOT / trimming | Best for |
+|---|---|---|---|
+| Reflection-based | `QuickTool`, `QuickTools` | Needs a `JsonSerializerContext` (see [NativeAOT and Trimming Guidelines](NativeAOT-and-Trimming-Guidelines)) | Prototyping, lambdas, third-party methods |
+| Method-based (source generated) | `[FunctionTool]` + generated `Tools` class | Fully compatible | A few static or instance methods |
+| Interface-based (source generated) | `[GenerateJsonSchema]` + `GenericFunctionTool` | Fully compatible | Reusable tool sets with several methods |
+| MCP servers | `McpTool` | See [MCP integration](MCP-(Model-Context-Protocol)-Integration) | Tools exposed by an external MCP server |
+
+All of them end up as an `IFunctionTool` that you register with `GenerativeModel.AddFunctionTool(...)` (or `ChatSession.AddFunctionTool(...)`).
+
+## 1. Reflection-based `QuickTool` and `QuickTools`
+
+Wrap any delegate (lambda, static or instance method) at runtime.
 
 ```csharp
-var func = (async ([Description("Request to query student record")] QueryStudentRecordRequest query) =>
+using System.ComponentModel;
+using GenerativeAI;
+using GenerativeAI.Tools;
+
+var func = async ([Description("Request to query student record")] QueryStudentRecordRequest query) =>
 {
     return new StudentRecord
     {
         StudentId = "12345",
         FullName = query.FullName,
-        Level = GradeLevel.Freshman,
         EnrolledCourses = new List<string> { "Math", "Physics", "Chemistry" },
-        Grades = new Dictionary<string, double>
-        {
-            { "Math", 95.0 },
-            { "Physics", 89.0 },
-            { "Chemistry", 88.0 }
-        },
+        Grades = new Dictionary<string, double> { { "Math", 95.0 }, { "Physics", 89.0 }, { "Chemistry", 88.0 } },
         EnrollmentDate = new DateTime(2023, 1, 10),
         IsActive = true
     };
-});
+};
 
-var quickFt = new QuickTool(func, "GetStudentRecordAsync", "Return student record for the year");
-//Use QuickTools([F1, F2, F3]) for multiple methods 
+var quickTool = new QuickTool(func, "GetStudentRecordAsync", "Return student record for the year");
+// For several delegates: new QuickTools(new Delegate[] { f1, f2, f3 })
 
-var model = new GenerativeModel(GetTestGooglePlatform(), GoogleAIModels.Gemini2Flash);
+var model = new GenerativeModel(apiKey, GoogleAIModels.Gemini38Flash);
+model.AddFunctionTool(quickTool);
 
-model.AddFunctionTool(quickFt);
+var result = await model.GenerateContentAsync(
+    "How is John Joe doing in senior grade? Enrollment year 01-01-2024 to 01-01-2025");
+Console.WriteLine(result.Text);
 
-var result = await model.GenerateContentAsync("How's John Joe is doing in Senior Grade? in enrollment year 01-01-2024 to 01-01-2025").ConfigureAwait(false);
-```
-
----
-
-### 2. FunctionToolAttribute based Function Tools.
-Define functions directly from methods using the `FunctionToolAttribute`. The code generator handles the rest, streamlining the tool creation process.
-
-```csharp
-[FunctionTool(GoogleFunctionTool= true, MeaiFunction=true)]
-[System.ComponentModel.Description("Get book page content")]
-public static Task<string> GetBookPageContentAsync(string bookName, int bookPageNumber, CancellationToken cancellationToken = default)
+public class QueryStudentRecordRequest
 {
-    return there is a nice weather outside, and I am stuck at home.");
+    public string FullName { get; set; } = string.Empty;
+    public DateTime EnrollmentYearFrom { get; set; }
+    public DateTime EnrollmentYearTo { get; set; }
 }
 
-var model = new GenerativeModel(GetTestGooglePlatform(), GoogleAIModels.Gemini2Flash);
-
-var tools = new Tools([GetBookPageContentAsync]);
-model.AddFunctionTool(tools);
+public class StudentRecord
+{
+    public string StudentId { get; set; } = string.Empty;
+    public string FullName { get; set; } = string.Empty;
+    public List<string> EnrolledCourses { get; set; } = new();
+    public Dictionary<string, double> Grades { get; set; } = new();
+    public DateTime EnrollmentDate { get; set; }
+    public bool IsActive { get; set; }
+}
 ```
 
-For `Microsoft.Extensions.AI`:
+The `QuickTool` constructor is `QuickTool(Delegate func, string? name = null, string? description = null, JsonSerializerOptions? options = null)`. Pass `options` (or register a resolver in `DefaultSerializerOptions.CustomJsonTypeResolvers`) when you publish with NativeAOT or trimming.
+
+For Microsoft.Extensions.AI, convert with `quickTool.AsMeaiTool()` or `quickTools.ToMeaiFunctions()`.
+
+## 2. Method-based tools with `[FunctionTool]`
+
+Mark methods with `[FunctionTool]`. The source generator creates a `Tools` class that wraps them, with no reflection at runtime.
 
 ```csharp
-var tools = new Tools([GetBookPageContentAsync]);
+using System.ComponentModel;
+using CSharpToJsonSchema;
+using GenerativeAI;
+
+public static class BookTools
+{
+    [FunctionTool(GoogleFunctionTool = true, MeaiFunctionTool = true)]
+    [Description("Get book page content")]
+    public static Task<string> GetBookPageContentAsync(string bookName, int bookPageNumber,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult("There is nice weather outside, and I am stuck at home.");
+    }
+}
+
+// Gemini (GoogleFunctionTool = true)
+var model = new GenerativeModel(apiKey, GoogleAIModels.Gemini38Flash);
+var tools = new Tools([BookTools.GetBookPageContentAsync]);
+model.AddFunctionTool(tools);
+
+// Microsoft.Extensions.AI (MeaiFunctionTool = true)
 chatOptions.Tools = tools.AsMeaiTools();
 ```
----
 
-### 3. Interface Based Function Tools
-Create an interface that defines the functions you want to expose to Gemini.  
-Use the `GenerateJsonSchema` attribute from the `GenerativeAI.Tools` package on your interface.  
-Add `Description` attributes to your functions and their parameters to provide Gemini with information about their purpose.
+- `GoogleFunctionTool = true` makes the generated `Tools` usable with `AddFunctionTool`.
+- `MeaiFunctionTool = true` generates `AsMeaiTools()` for use with `ChatOptions.Tools` (see [Microsoft.Extensions.AI](Microsoft.Extensions.AI-IChatClient-Implementation)).
 
-**New Parameters in GenerateJsonSchema:**
+## 3. Interface-based tools with `[GenerateJsonSchema]`
 
-The `GenerateJsonSchema` attribute now includes two optional boolean parameters: `GoogleFunctionTool` and `MeaiFunction`. These parameters generate extension methods `AsGoogleFunctionTool()` and `AsMeaiTools()` respectively, providing flexibility for different AI platforms.
+### Define the interface
+
+Put `[GenerateJsonSchema]` on an interface. Add `[Description]` attributes to methods and parameters so the model knows what they do.
 
 ```csharp
-using GenerativeAI.Tools;
-using System.ComponentModel; // For Description attribute
+using System.ComponentModel;
+using CSharpToJsonSchema;
 
-[GenerateJsonSchema(GoogleFunctionTool = true, MeaiFunction = true)]
+[GenerateJsonSchema(GoogleFunctionTool = true, MeaiFunctionTool = true)]
 public interface IWeatherFunctions
 {
     [Description("Get the current weather in a given location")]
     Weather GetCurrentWeather(
-        [Description("The city and state, e.g. San Francisco, CA")]
-        string location,
+        [Description("The city and state, e.g. San Francisco, CA")] string location,
         Unit unit = Unit.Celsius);
 
     [Description("Get the current weather in a given location asynchronously")]
     Task<Weather> GetCurrentWeatherAsync(
-        [Description("The city and state, e.g. San Francisco, CA")]
-        string location,
+        [Description("The city and state, e.g. San Francisco, CA")] string location,
         Unit unit = Unit.Celsius,
         CancellationToken cancellationToken = default);
 }
 
-public enum Unit
-{
-    Celsius,
-    Fahrenheit,
-    Imperial
-}
+public enum Unit { Celsius, Fahrenheit, Imperial }
 
 public class Weather
 {
@@ -117,123 +144,158 @@ public class Weather
 }
 ```
 
-This example defines an interface `IWeatherFunctions` with two methods: `GetCurrentWeather` and `GetCurrentWeatherAsync`. The `Description` attributes provide context for Gemini. The `Unit` enum and `Weather` class define the data structures used by the functions. The `GenerateJsonSchema` attribute with `GoogleFunctionTool = true` and `MeaiFunction = true` will now generate the respective extension methods.
+Both `GoogleFunctionTool` and `MeaiFunctionTool` are optional (default `false`):
 
----
+- `GoogleFunctionTool = true` generates `AsGoogleFunctionTool()`.
+- `MeaiFunctionTool = true` generates `AsMeaiTools()`.
 
-### 4. Implementing the Interface (if using Interface based tools)
-Create a class that implements the defined interface. This class will contain the actual logic for your functions.
+### Implement the interface
 
 ```csharp
 public class WeatherService : IWeatherFunctions
 {
-    public Weather GetCurrentWeather(string location, Unit unit = Unit.Celsius)
-    {
-        return new Weather
-        {
-            Location = location,
-            Temperature = 30.0, // Replace with actual logic
-            Unit = unit,
-            Description = "Sunny", // Replace with actual logic
-        };
-    }
+    public Weather GetCurrentWeather(string location, Unit unit = Unit.Celsius) =>
+        new() { Location = location, Temperature = 30.0, Unit = unit, Description = "Sunny" };
 
     public Task<Weather> GetCurrentWeatherAsync(string location, Unit unit = Unit.Celsius,
-        CancellationToken cancellationToken = default)
-    {
-        return Task.FromResult(new Weather
-        {
-            Location = location,
-            Temperature = 22.0, // Replace with actual logic
-            Unit = unit,
-            Description = "Sunny", // Replace with actual logic
-        });
-    }
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(new Weather { Location = location, Temperature = 22.0, Unit = unit, Description = "Sunny" });
 }
 ```
 
-This example implements the `IWeatherFunctions` interface. The methods provide placeholder implementations; you should replace these with your actual logic.
+Replace the placeholder values with your real logic.
 
----
-
-### 5. Creating Tools and Calls (if using Interface based tools)
-Use the `AsTools` and `AsCalls` extension methods (from the `GenerativeAI.Tools` package) on an instance of your implemented class to create the necessary tools and calls objects. Then create a `GenericFunctionTool` instance, passing the tools and calls.
-
-Using the newly generated extension methods:
-
-If you defined your interface with `GoogleFunctionTool = true`, you can use `AsGoogleFunctionTool()` directly. For M.E.A.I, use `AsMeaiTools()`.
+### Register the tools
 
 ```csharp
+using GenerativeAI;
+using GenerativeAI.Tools;
+
 var service = new WeatherService();
-var model = new GenerativeModel(apiKey: "YOUR_API_KEY");
-var googleTool = service.AsGoogleFunctionTool(); // Generated if GoogleFunctionTool = true, Use `new GenericFunctionTool(service.AsTools(),service.AsCalls())` if GoogleFunction = false `(default)`
-model.AddFunctionTool(googleTool);
+var model = new GenerativeModel(apiKey, GoogleAIModels.Gemini38Flash);
 
-//For Meai
-var meaiTools = service.AsMeaiTools(); // Generated if MeaiFunction = true
-chatOptions.Tools = meaiTools;
+// With GoogleFunctionTool = true:
+model.AddFunctionTool(service.AsGoogleFunctionTool());
+
+// Always available (works without GoogleFunctionTool = true):
+model.AddFunctionTool(new GenericFunctionTool(service.AsTools(), service.AsCalls()));
+
+// Microsoft.Extensions.AI, with MeaiFunctionTool = true:
+chatOptions.Tools = service.AsMeaiTools();
 ```
 
----
-
-### 7. Function Calling Behavior
-You can customize how Gemini interacts with your functions using the `FunctionCallingBehaviour` property of the `GenerativeModel`.
-
-```csharp
-model.FunctionCallingBehaviour = new FunctionCallingBehaviour
-{
-    AutoCallFunction = false, // Gemini will suggest the function call but not execute it automatically.
-    AutoReplyFunction = true,  // Gemini will automatically generate a response after the function call.
-    AutoHandleBadFunctionCalls = false // Gemini will not attempt to handle errors from incorrect calls.
-};
-```
-
-- **FunctionEnabled**: Enables or disables function calling.  
-- **AutoCallFunction**: If true, Gemini will automatically call the identified function. If false, Gemini will suggest the function call in the response, and you may choose to execute the function yourself.  
-- **AutoReplyFunction**: If true, Gemini will attempt to generate a response after the function call. If false, Gemini will return the result of the function call, and you may construct your own response.  
-- **AutoHandleBadFunctionCalls**: If true, Gemini will attempt to handle errors from incorrect function calls.
-
----
-
-### 8. Making a Request
-Make a request to Gemini that would trigger one of your functions.
+## Making a request
 
 ```csharp
 var result = await model.GenerateContentAsync("What is the weather in San Francisco today?");
 Console.WriteLine(result.Text);
 ```
 
-Gemini will analyze the request and, based on the descriptions you provided, may choose to call your function.
+The model reads your descriptions and decides whether to call a function. With the default settings the SDK runs the function, sends the result back, and returns the model's final answer.
 
----
-## Short Comparison and Use cases
-Choosing the right type of function tool depends on your specific needs and constraints. Here's a comparison to help you decide:
+Tools also work in a multi-turn chat:
 
-**1. Interface-based tools (using `GenerateJsonSchemaAttribute`) and Method-based tools (using `FunctionToolAttribute`):**
+```csharp
+var chat = model.StartChat();
+chat.AddFunctionTool(service.AsGoogleFunctionTool());
+var reply = await chat.GenerateContentAsync("Is it warmer in Paris or in Rome?");
+```
 
-* **NativeAOT/Trimming Compatibility:**
-    * These tools are fully compatible with NativeAOT and trimming, making them ideal for performance-sensitive applications.
-* **Interface-based tools:**
-    * Useful when you need to define a reusable set of tools with multiple methods.
-    * Define the toolset once and reuse it across your solution.
-    * **Use Cases:** Plugin Systems, Microservices Communication, Domain-Specific Languages (DSLs), Data Access Layers, Workflow Automation, **AI-Driven Data Validation (defining data validation rules as an interface), Personalized Learning Platforms (interfaces representing different learning modules).**
-* **Method-based tools (using `FunctionToolAttribute`):**
-    * Best for scenarios with a small number of methods.
-    * Suitable for class-scoped or static methods.
-    * **Use Cases:** Command-Line Interface (CLI) Integration, Configuration Management, Hardware Control, Simple Utility Functions, **Real-Time Data Analysis (wrapping single analysis methods), Context-Aware Notifications (methods that trigger specific notifications based on context).**
+## Function calling behaviour
 
-**2. Reflection-based `QuickTool` and `QuickTools`:**
+Use `GenerativeModel.FunctionCallingBehaviour` (type `GenerativeAI.Core.FunctionCallingBehaviour`) to control the automatic loop:
 
-* **NativeAOT/Trimming:**
-    * These tools are **not** recommended when NativeAOT or trimming is crucial.
-* **Use Cases:**
-    * Ideal when NativeAOT/Trimming is not a priority.
-    * Useful for calling functions from third-party libraries where you don't control the source code.
-    * Provides the ability to define anonymous functions, which is valuable for testing prompts and rapid prototyping.
-    * Dynamic Scripting, Rapid Prototyping of API Integrations, Debugging and Testing Scenarios, Event Handling, Data Transformation Pipelines, **AI-Powered Data Scraping (dynamically wrapping scraping functions), User Input Sanitization (quickly creating tools for input validation from untrusted sources), A/B Testing of Function Calls (quickly swaping out function logic for testing).**
+```csharp
+model.FunctionCallingBehaviour = new FunctionCallingBehaviour
+{
+    FunctionEnabled = true,            // send the tools to the model (default true)
+    AutoCallFunction = true,           // run requested functions automatically (default true)
+    AutoReplyFunction = true,          // send results back and return the model's final answer (default true)
+    AutoHandleBadFunctionCalls = false // try to recover from invalid function calls (default false)
+};
+```
 
-**In summary:**
+| Property | Default | Meaning |
+|---|---|---|
+| `FunctionEnabled` | `true` | Turns function calling on or off. `model.DisableFunctions()` and `model.EnableFunctions()` are shortcuts. |
+| `AutoCallFunction` | `true` | If `true`, the SDK runs the function the model asks for. If `false`, the function call is returned in the response for you to handle. |
+| `AutoReplyFunction` | `true` | If `true`, the function result is sent back to the model and you get its final answer. If `false`, the function runs but the SDK returns the model's function-call response instead of sending the result back. |
+| `AutoHandleBadFunctionCalls` | `false` | If the model calls a function that no registered tool contains: `false` throws a `GenerativeAIException`; `true` sends an error result (`"Invalid function name or function doesn't exist."`) back to the model instead. |
 
-* For maximum performance and compatibility with NativeAOT/Trimming, use interface-based tools or method based tools with FunctionToolAttribute.
-* For rapid prototyping, testing, or integrating with third-party libraries, `QuickTool` and `QuickTools` offer flexibility.
-* Interface based tools for reusable tool sets, and method based tools for smaller sets of methods.
+When the model asks for several functions in one turn (parallel function calling), the SDK runs all of them and returns all results in a single turn.
+
+You can also pass a `ToolConfig` and a behaviour per tool: `model.AddFunctionTool(tool, toolConfig, functionCallingBehaviour)`. For example, to force the model to call one of your functions:
+
+```csharp
+model.AddFunctionTool(tool, new ToolConfig
+{
+    FunctionCallingConfig = new FunctionCallingConfig
+    {
+        Mode = FunctionCallingMode.ANY, // AUTO, ANY, NONE or VALIDATED
+        AllowedFunctionNames = new List<string> { "GetCurrentWeather" }
+    }
+});
+```
+
+## Handling function calls manually
+
+Set `AutoCallFunction = false` to get the function call back and run it yourself. Send the result back as a `FunctionResponse` part in a turn with the **`user`** role:
+
+```csharp
+using GenerativeAI;
+using GenerativeAI.Types;
+
+model.FunctionCallingBehaviour.AutoCallFunction = false;
+
+var userTurn = new Content { Role = Roles.User };
+userTurn.AddText("What's the weather in San Francisco?");
+
+var request = new GenerateContentRequest { Contents = new List<Content> { userTurn } };
+var response = await model.GenerateContentAsync(request);
+
+var call = response.GetFunction(); // or response.GetFunctions() for parallel calls
+if (call != null)
+{
+    FunctionResponse? result = await tool.CallAsync(call); // any IFunctionTool, e.g. the GenericFunctionTool above
+
+    request.Contents.Add(response.Candidates![0].Content!);   // the model's function-call turn
+    var resultTurn = new Content { Role = Roles.User };         // Gemini 3.x rejects the "function" role
+    resultTurn.AddPart(new Part { FunctionResponse = result });
+    request.Contents.Add(resultTurn);
+
+    var final = await model.GenerateContentAsync(request);
+    Console.WriteLine(final.Text);
+}
+```
+
+### v4 change: function results use the `user` role
+
+Since v4.0.0 the SDK sends function results in a `user` turn, as the official SDKs do, because Gemini 3.x models reject the legacy `function` role. Before each request, `GenerativeModel` converts any content with `Role == Roles.Function` to `Roles.User`, so chat histories saved by earlier SDK versions keep working without changes.
+
+## Choosing a style
+
+**Interface-based (`[GenerateJsonSchema]`) and method-based (`[FunctionTool]`) tools**
+
+- Fully compatible with NativeAOT and trimming, because the schema and the call code are generated at compile time.
+- Interface-based tools suit reusable tool sets with several methods: define the set once and reuse it across your solution. Use cases: plugin systems, microservice communication, domain-specific languages, data access layers, workflow automation, AI-driven data validation (validation rules defined as an interface), personalised learning platforms (one interface per learning module).
+- Method-based tools suit a small number of class-scoped or static methods. Use cases: command-line integration, configuration management, hardware control, simple utility functions, real-time data analysis (wrapping single analysis methods), context-aware notifications.
+
+**Reflection-based `QuickTool` and `QuickTools`**
+
+- Not recommended when NativeAOT or trimming matters (or provide a `JsonSerializerContext`, see [NativeAOT and Trimming Guidelines](NativeAOT-and-Trimming-Guidelines)).
+- Useful for calling functions from third-party libraries whose source you don't control, and for anonymous functions while testing prompts or prototyping.
+- Use cases: dynamic scripting, rapid prototyping of API integrations, debugging and testing, event handling, data transformation pipelines, AI-powered data scraping, quickly creating input-validation tools, A/B testing of function logic.
+
+**In summary**
+
+- For performance and NativeAOT/trimming compatibility, use interface-based tools or method-based tools with `[FunctionTool]`.
+- For rapid prototyping, testing or third-party libraries, use `QuickTool` and `QuickTools`.
+- Use interface-based tools for reusable tool sets and method-based tools for a few methods.
+
+## Related pages
+
+- [MCP (Model Context Protocol) Integration](MCP-(Model-Context-Protocol)-Integration)
+- [Microsoft.Extensions.AI IChatClient](Microsoft.Extensions.AI-IChatClient-Implementation)
+- [Chat Session](Chat-Session)
+- [JSON Mode](Json-Mode)
+- [NativeAOT and Trimming Guidelines](NativeAOT-and-Trimming-Guidelines)

@@ -1,90 +1,201 @@
-## Introduction
+# Vertex RAG Engine
 
-This page explains how to use the Vertex AI RAG Engine within the Google_GenerativeAI SDK. This engine allows you to create knowledge bases (corpora), import data into them, and then use Google's Generative AI models (like Gemini Flash 2.0) to provide grounded responses based on that data. This process, known as Retrieval Augmented Generation (RAG), enhances the model's responses by providing it with relevant context from your own data sources.
+The Vertex AI RAG Engine lets you build knowledge bases (**corpora**), import your documents into them, and ground
+Gemini responses on that data (Retrieval-Augmented Generation). In the SDK, `VertexRagManager` manages the RAG
+Engine configuration, corpora and files, and the retrieval tool connects a corpus to a `GenerativeModel`.
 
-## Details
+| Platform | Support |
+|---|---|
+| Vertex AI | Yes, in **regional** locations only (for example `us-central1`). |
+| Gemini API | No. Use [File Search](File-Search) instead. `UseVertexRetrievalTool` throws `NotSupportedException` outside Vertex AI. |
 
-Here's a step-by-step guide on how to utilize the Vertex AI RAG Engine:
+## Prerequisites
 
-**1. Initialize Vertex AI:**
-
-When initializing the Vertex AI client, make sure to provide the appropriate authentication using one of the following:
-- `GoogleOAuthAuthenticator`
-- `GoogleServiceAccountAuthenticator`
-- `ADCAuthentication`
-
-Your credentials should have sufficient IAM permissions or roles, such as:
-- `Vertex AI RAG Data Service Agent`
-- `Vertex AI User`
-- `Secret Manager Secret Accessor`
-- `AI Platform Developer`
-
-```csharp
-var vertexAi = new VertexAI(projectId, region,
-    authenticator:
-    new GoogleServiceAccountAuthenticator("path/to/your/service/account.json")
-    // or another authenticator that suits your credentials
-);
-```
-
-**2. Create a RAG Manager:**
-
-Create an instance of the `RagManager` to handle corpus operations.
+- NuGet packages: `Google_GenerativeAI`, plus `Google_GenerativeAI.Auth` for `GoogleServiceAccountAuthenticator`
+- A Google Cloud project with the Vertex AI API enabled.
+- **Serverless mode** (the mode for new projects, see below) also needs the **Vector Search API
+  (`vectorsearch.googleapis.com`)** enabled.
+- Credentials with enough IAM permissions, for example `Vertex AI User` and `Vertex AI RAG Data Service Agent`
+  (plus `Secret Manager Secret Accessor` if you use Pinecone/Weaviate API keys stored in Secret Manager).
+- **A regional location.** The RAG Engine is **not available in the `global` location**. Use a region such as
+  `us-central1`, with a model that is served in that region.
 
 ```csharp
-var ragManager = vertexAi.CreateRagManager();
+using GenerativeAI;
+using GenerativeAI.Authenticators;
+using GenerativeAI.Types.RagEngine;   // VertexRagManager and the RAG types
+
+var vertexAi = new VertexAI(projectId, "us-central1",
+    authenticator: new GoogleServiceAccountAuthenticator("path/to/service-account.json"));
+// or another authenticator, e.g. ADC. See the Authentication page.
+
+VertexRagManager ragManager = vertexAi.CreateRagManager();
 ```
 
-**3. Create a Corpus:**
+## RAG Engine configuration: Serverless vs Spanner
 
-A corpus serves as your knowledge base. Create a new corpus using the `CreateCorpusAsync` method. You can optionally specify a vector database (Pinecone, Weaviate, etc.) using overload methods. If no specific vector database is provided, a default one will be used.
+The RAG Engine stores its data in a RAG-managed database, configured per project and location:
+
+- **Serverless mode** (`RagManagedDbConfig.CreateServerless()`): no provisioned database, billed per use.
+  **New projects must use Serverless mode.** It requires the Vector Search API (`vectorsearch.googleapis.com`).
+- **Spanner mode**: a provisioned Spanner database, with the Scaled tier
+  (`RagManagedDbConfig.CreateSpannerScaled()`) or the Basic tier (`RagManagedDbConfig.CreateSpannerBasic()`).
+
+Read, change or switch the configuration on `VertexRagManager`:
 
 ```csharp
-var corpus = await ragManager.CreateCorpusAsync("My New Corpus", "My description");
-//or Use any other overloaded methods to create corpus with different Vector Database such as
-// CreateCorpusAsync(string displayName, string? description, RagVectorDbConfigPinecone pineconeConfig, string apiKeyResourceName, string?  embeddingModelName = null, CancellationToken cancellationToken = default)
+// Current mode
+RagEngineConfig? current = await ragManager.GetEngineConfigAsync();
+bool isServerless = current?.RagManagedDbConfig?.Serverless != null;
+Console.WriteLine(isServerless ? "Serverless" : "Spanner");
+
+// Switch to Serverless (waits for the change to complete)
+await ragManager.SwitchToServerlessModeAsync();
+
+// Or set any configuration explicitly
+await ragManager.UpdateEngineConfigAsync(new RagEngineConfig
+{
+    RagManagedDbConfig = RagManagedDbConfig.CreateSpannerBasic()
+});
 ```
 
-**4. Import Data into the Corpus:**
+**Warning:** setting `RagManagedDbSpanner.Unprovisioned` disables the RAG Engine and **permanently deletes all of its
+data**.
 
-Import data from a specified source into your corpus. Replace `GcsSource` with the appropriate source (Jira, Slack, SharePoint, etc.) and configure it accordingly.
+## Corpora
+
+A corpus is a knowledge base. `CreateCorpusAsync` waits for the create operation and returns the `RagCorpus`.
 
 ```csharp
-var fileSource = new GcsSource() 
-{ 
-    // Configure your GcsSource here 
-};
-
-await ragManager.ImportFilesAsync(corpus.Name, fileSource);
+// RAG-managed vector store (the default)
+RagCorpus? corpus = await ragManager.CreateCorpusAsync("product-docs", "Manuals and FAQs");
+Console.WriteLine(corpus?.Name);   // projects/.../locations/us-central1/ragCorpora/...
 ```
 
-**5. Create a Gemini Generative Model with RAG Configuration:**
+Other overloads use an external vector database: Pinecone (`RagVectorDbConfigPinecone`), Weaviate
+(`RagVectorDbConfigWeaviate`), Vertex AI Feature Store or Vertex AI Vector Search. Pinecone and Weaviate take the
+Secret Manager resource name of the database API key
+(`projects/{PROJECT_NUMBER}/secrets/{SECRET_ID}/versions/{VERSION_ID}`). Every overload takes an optional
+`embeddingModelName`.
 
-Create a Gemini generative model configured to use the created corpus for RAG. The `corpusIdForRag` parameter links the model to your knowledge base.
+```csharp
+var list = await ragManager.ListCorporaAsync(pageSize: 10);
+foreach (var c in list?.RagCorpora ?? new List<RagCorpus>())
+    Console.WriteLine($"{c.Name} {c.DisplayName} {c.RagFilesCount}");
+
+var one = await ragManager.GetCorpusAsync(corpus!.Name!);
+var updated = await ragManager.UpdateCorpusAsync(one!);
+await ragManager.DeleteRagCorpusAsync(corpus.Name!);
+```
+
+**Newly created corpora can take a while to appear in list results**, especially in Serverless mode. If you list
+right after creating, retry for a short time, or keep the name returned by `CreateCorpusAsync`.
+
+## Upload and import files
+
+Upload a local file:
+
+```csharp
+RagFile? file = await ragManager.UploadLocalFileAsync(
+    corpus.Name!, "docs/manual.pdf",
+    displayName: "Manual",
+    description: "Router X user manual",
+    progressCallback: p => Console.WriteLine($"{p:F0}%"));
+```
+
+A brand-new corpus can briefly reject uploads; retry after a few seconds if that happens.
+
+Import files from Cloud Storage, Google Drive, Slack, Jira or SharePoint. Imports are long-running operations;
+wait for them with `AwaitForLongRunningOperation`:
+
+```csharp
+var operation = await ragManager.ImportFilesAsync(corpus.Name!, new GcsSource
+{
+    Uris = new List<string> { "gs://my-bucket/docs/" }
+});
+
+if (operation?.Name != null)
+    await ragManager.AwaitForLongRunningOperation(operation.Name);   // default timeout: LongRunningOperationTimeout (5 min)
+```
+
+Each `ImportFilesAsync` overload takes optional `RagFileParsingConfig` and `RagFileTransformationConfig` arguments.
+For full control, pass an `ImportRagFilesRequest`.
+
+Manage files:
+
+```csharp
+var files = await ragManager.ListFilesAsync(corpus.Name!);
+foreach (var f in files?.RagFiles ?? new List<RagFile>())
+    Console.WriteLine($"{f.Name} {f.DisplayName}");
+
+var ragFile = await ragManager.GetFileAsync(fileName);
+await ragManager.DeleteFileAsync(fileName);
+```
+
+## Ground generation on a corpus
+
+Pass the corpus name as `corpusIdForRag` when you create the model. It adds a Vertex retrieval tool for that corpus:
 
 ```csharp
 var model = vertexAi.CreateGenerativeModel(
-    VertexAIModels.Gemini.Gemini2Flash, 
-    corpusIdForRag: corpus.Name
-);
+    VertexAIModels.Gemini.Gemini25Flash,     // a model served in your region
+    corpusIdForRag: corpus.Name);
+
+var result = await model.GenerateContentAsync("What does the manual say about factory resets?");
+Console.WriteLine(result.Text());
 ```
 
-**6. Generate Content:**
-
-Generate content by querying the model. The model will retrieve relevant information from the corpus to provide a grounded response.
+Tune retrieval with `ragRetrievalConfig`:
 
 ```csharp
-var result = await model.GenerateContentAsync("query related to the corpus");
+var model = vertexAi.CreateGenerativeModel(
+    VertexAIModels.Gemini.Gemini25Flash,
+    corpusIdForRag: corpus.Name,
+    ragRetrievalConfig: new RagRetrievalConfig
+    {
+        Filter = new RagRetrievalConfigFilter { VectorDistanceThreshold = 0.5 },
+        HybridSearch = new RagRetrievalConfigHybridSearch { Alpha = 0.5f }
+    });
 ```
 
-## Important Considerations
+You can also add the tool to an existing model with `model.UseVertexRetrievalTool(corpusName, retrievalConfig)`.
 
-- **Data Source Configuration:** Ensure that the data source (e.g., `GcsSource`) is correctly configured to access your data.  
-- **Vector Database Choice:** If you have specific performance or scalability requirements, consider using a supported external vector database.  
-- **Corpus Maintenance:** Regularly update your corpus with new information to keep the model's responses accurate and relevant.  
-- **Query Formulation:** Craft clear and specific queries to get the most relevant responses from the model.  
-- **Corpus Size and Latency:** A larger corpus will increase latency.  
-- **Cost:** Importing large datasets and performing frequent queries can incur significant costs. Monitor your usage and optimize accordingly.
+## Error handling
 
-For more detailed information about the RAG Engine, including supported databases and data sources, please refer to the official documentation:
-[https://cloud.google.com/vertex-ai/generative-ai/docs/rag-overview](https://cloud.google.com/vertex-ai/generative-ai/docs/rag-overview)
+- API errors are thrown as `GenerativeAI.Exceptions.ApiException` (`ErrorCode`, `ErrorStatus`, `ErrorMessage`).
+  - A region/location error or `FAILED_PRECONDITION` usually means you are using `global`, or the RAG Engine is not
+    available in that region. Use a regional location such as `us-central1`.
+  - In Serverless mode, a permission or "API not enabled" error can mean the Vector Search API is not enabled.
+- A failed long-running operation (create corpus, engine config change, `AwaitForLongRunningOperation`) throws
+  `GenerativeAI.Exceptions.VertexAIException` with the operation's error.
+- `NotSupportedException` from `UseVertexRetrievalTool` when the model is not on Vertex AI.
+
+```csharp
+try
+{
+    var corpus = await ragManager.CreateCorpusAsync("docs", null);
+}
+catch (ApiException ex)
+{
+    Console.WriteLine($"{ex.ErrorCode} {ex.ErrorStatus}: {ex.ErrorMessage}");
+}
+catch (VertexAIException ex)
+{
+    Console.WriteLine($"Operation failed: {ex.Message}");
+}
+```
+
+## Important considerations
+
+- **Cost:** imports, embeddings and queries are billed; Spanner mode also bills for provisioned capacity.
+- **Latency:** larger corpora and external vector databases can add latency.
+- **Keep data fresh:** re-import changed documents to keep answers accurate.
+
+Official documentation: https://cloud.google.com/vertex-ai/generative-ai/docs/rag-overview and
+https://cloud.google.com/vertex-ai/generative-ai/docs/rag-engine/switching-modes
+
+## Related pages
+
+- [File Search](File-Search): managed RAG on the Gemini API
+- [Authentication](Authentication)
+- [Generate Content](Generate-Content)

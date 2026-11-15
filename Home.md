@@ -1,76 +1,50 @@
-# Google Generative AI C# SDK
+# Google GenerativeAI .NET SDK — Documentation
 
-Welcome to the documentation for the unofficial C# SDK for Google Generative AI (Google Gemini) REST APIs. This SDK provides a comprehensive and easy-to-use interface for interacting with Gemini models, including support for JSON mode, function calling, and multi-modal functionalities. This version is a complete rewrite, offering significant improvements in performance, flexibility, and maintainability. It also seamlessly integrates with LangChain.net, expanding its capabilities within complex AI workflows.
+The unofficial .NET SDK for **Google Gemini** (Gemini API / Google AI Studio) and **Vertex AI**. It is a REST-based,
+NativeAOT-compatible client covering content generation, multimodal input, structured output, function calling,
+the Live API, the Interactions API, File Search, batch processing, tuning, RAG and more.
 
-## Key Features
+> **Version 4.0** brings parity with the latest Google APIs. Upgrading from 3.x? Start with the
+> [Migration Guide](Migration-Guide-v4) and the [Release Notes](Release-Notes-v4).
 
-This SDK empowers developers to leverage the full potential of Google Gemini with features like:
+## Packages
 
-* **Complete Rewrite:** The SDK has been entirely rebuilt from the ground up, resulting in a more robust, reliable, and maintainable codebase.
-* **LangChain.net Support:** Seamlessly integrate this SDK into your LangChain.net projects, unlocking powerful orchestration and workflow capabilities.
-* **Enhanced JSON Mode:** Simplified methods for interacting with Google Gemini's JSON mode, making structured data exchange effortless.
-* **Function Calling with Code Generator:**  Effortlessly define and call functions using a source generator that automatically creates argument classes and extension methods. This significantly reduces boilerplate and simplifies complex interactions.
-* **Multi-Modal Functionality:**  Easily incorporate text, images, and other data types for multi-modal interactions with Google Gemini, opening up a wide range of applications.
-* **Vertex AI Support:** Direct support for Vertex AI, including multiple authentication methods: OAuth, Service Account, and Application Default Credentials (ADC), ensuring secure and flexible access.
+| Package | Purpose |
+|---|---|
+| [`Google_GenerativeAI`](https://www.nuget.org/packages/Google_GenerativeAI) | Core SDK: models, clients and types for the Gemini API and Vertex AI. |
+| [`Google_GenerativeAI.Tools`](https://www.nuget.org/packages/Google_GenerativeAI.Tools) | Function calling helpers, source-generated tools and MCP integration. |
+| [`Google_GenerativeAI.Auth`](https://www.nuget.org/packages/Google_GenerativeAI.Auth) | OAuth, service account and Application Default Credentials authenticators. |
+| [`Google_GenerativeAI.Microsoft`](https://www.nuget.org/packages/Google_GenerativeAI.Microsoft) | `Microsoft.Extensions.AI` implementations (`IChatClient`, embeddings, images). |
+| [`Google_GenerativeAI.Web`](https://www.nuget.org/packages/Google_GenerativeAI.Web) | Dependency injection and configuration for ASP.NET Core. |
+| [`Google_GenerativeAI.Live`](https://www.nuget.org/packages/Google_GenerativeAI.Live) | Real-time Multimodal Live API and Live Music over WebSockets. |
 
-## Modular Packages
+Supported frameworks: .NET 6, 7, 8, 9, 10 and 11, .NET Standard 2.0 and .NET Framework 4.6.2.
 
-The SDK is divided into modular packages, allowing you to include only the components you need for your project:
+## Start here
 
-| Package | Version | Description |
-|---|---|---|
-| `GenerativeAI.Tools` | [![NuGet version](https://img.shields.io/nuget/vpre/Google_GenerativeAI.Tools)](https://www.nuget.org/packages/Google_GenerativeAI.Tools) | Provides function tooling and code generation using tryAgi CSharpToJsonSchema. Ideal for defining functions and automating their JSON schema generation. |
-| `GenerativeAI.Auth` | [![NuGet version](https://img.shields.io/nuget/vpre/Google_GenerativeAI.Auth)](https://www.nuget.org/packages/Google_GenerativeAI.Auth) | Offers various Google authentication mechanisms, including OAuth, Service Account, and Application Default Credentials (ADC). Streamlines credential management. |
-| `GenerativeAI.Microsoft` | [![NuGet version](https://img.shields.io/nuget/vpre/Google_GenerativeAI.Microsoft)](https://www.nuget.org/packages/Google_GenerativeAI.Microsoft) | Implements the `IChatClient` interface from `Microsoft.Extensions.AI`, enabling seamless integration with Microsoft’s AI ecosystem and services. |
-| `GenerativeAI.Web` | [![NuGet version](https://img.shields.io/nuget/vpre/Google_GenerativeAI.Web)](https://www.nuget.org/packages/Google_GenerativeAI.Web) | Contains extension methods to integrate GenerativeAI into .NET web applications, simplifying setup for web projects that utilize Gemini models. |
+1. [Initialization](Initialization) — create a `GoogleAi` or `VertexAI` client and a model.
+2. [Authentication](Authentication) — API keys, ADC, service accounts and OAuth.
+3. [Generate Content](Generate-Content) — your first request, then [Streaming](Streaming) and [Chat Session](Chat-Session).
+4. [Supported Models](Supported-Models) — current model constants and their replacements for retired models.
 
-## Getting Started
+## Documentation map
 
-To begin using the SDK, the best place to start is the **README file for the specific package you are interested in**.  Each package's README provides detailed instructions on installation, basic usage, and examples.  You can find the README files within the [GitHub repository](https://github.com/gunpal5/Google_GenerativeAI).  After reviewing the README, you can then explore the more detailed documentation below.
+| Area | Pages |
+|---|---|
+| **Core** | [Generate Content](Generate-Content) · [Chat Session](Chat-Session) · [Streaming](Streaming) · [Multimodal Features](Multimodal-Features) · [JSON Mode](Json-Mode) · [Function Calling](Function-Calling) · [Embeddings](Embeddings) · [Context Caching](Context-Caching) |
+| **Gemini APIs** | [Interactions API](Interactions-API) · [Multimodal Live API](Multimodal-Live-API) · [File Search](File-Search) · [Batch API](Batch-API) · [Model Tuning](Model-Tuning) · [Webhooks](Webhooks) · [Agent APIs](Agent-APIs) · [Image Generation](Image-Generation) · [Video Generation](Video-Generation) · [Speech Generation](Speech-Generation) · [Files Client](Files-Client) · [Model Client](Model-Client) |
+| **Vertex AI** | [Vertex RAG Engine](Vertex-RAG-Engine) |
+| **Integrations** | [Microsoft.Extensions.AI](Microsoft.Extensions.AI-IChatClient-Implementation) · [Model Context Protocol](MCP-(Model-Context-Protocol)-Integration) · [ASP.NET Core / Web](Web-Application-Integration) |
+| **Guides** | [Configuration & Error Handling](Configuration-and-Error-Handling) · [NativeAOT & Trimming](NativeAOT-and-Trimming-Guidelines) · [Migration Guide (v4)](Migration-Guide-v4) · [Release Notes (v4)](Release-Notes-v4) |
+| **Legacy** | [Semantic Retrieval (AQA)](Legacy-Semantic-Retrieval-(AQA)) |
 
-## Documentation
+## Samples
 
-The following sections provide detailed information about the SDK's features and usage:
+Runnable projects live in the repository's [`samples`](https://github.com/gunpal5/Google_GenerativeAI/tree/main/samples)
+folder: MCP integration, two-way audio (WPF, Live API), web application integration, Vertex RAG Q&A, semantic
+retrieval and a JavaScript code-executor tool.
 
-* **Core Concepts:**
-    * [Initialization](initialization)
-    * [Authentication](authentication)
-    * [Generate Content](Generate-Content)
-    * [Streaming](streaming)
-    * [Chat Session](Chat-Session)
-    * [Embeddings](embeddings)
+## Contributing and support
 
-* **Features:**
-    * [Multimodal Features](Multimodal-Features)
-    * [JSON Mode](Json-Mode)
-    * [Function Calling](Function-Calling)
-
-* **Integrations:**
-    * [Web Application Integration](Web-Application-Integration)
-    * [Microsoft IChatClient](microsoft-ichatclient)
-* **Tutorials**
-    * [Semantic Search Retrieval with Google AQA](Semantic-Search-Retrieval-with-Google-AQA)
-
-* **Guidlines:**   
-    * [NativeAOT Guidlines](NativeAOT-and-Trimming-Guidelines)
-
-* **Clients:**
-    * [Files Client](Files-Client)
-    * [Model Client](Model-Client)
-    * [Cached Content Client](Cached-Content-Client)
-    * Semantic Retrieval
-        * [Corpora Client](Corpora-Client)
-        * [Corpus Permission Client](Corpus-Permission-Client)
-        * [Document Client](Document-Client)
-        * [Chunk Client](Chunk-Client)
-## Contributing
-
-Contributions are welcome! Please create issues or pull request.
-
-## License
-
-This SDK is licensed under the [MIT License](LICENSE).
-
-## Feedback
-
-If you have any questions, feedback, or bug reports, please open an issue on the [GitHub repository](https://github.com/gunpal5/Google_GenerativeAI).
+Issues and pull requests are welcome on [GitHub](https://github.com/gunpal5/Google_GenerativeAI). The SDK is released
+under the [MIT License](https://github.com/gunpal5/Google_GenerativeAI/blob/main/LICENSE).

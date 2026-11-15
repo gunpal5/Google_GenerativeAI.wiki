@@ -1,36 +1,51 @@
-## Introduction
+`FileClient` works with the Gemini API Files service. It can upload files (from a path or a stream), register Google Cloud Storage objects, read metadata, list, delete, download generated files (such as videos) and wait for a file to finish processing. Uploaded files can then be referenced in prompts.
 
-The `FileClient` provides functionality to upload, retrieve, and manage files for use with Gemini models. This page explains how to use the `FileClient` to interact with the Gemini Files API.
+Package: `Google_GenerativeAI`. Namespace: `GenerativeAI.Clients`.
 
-## Details
+> The Files API is a **Gemini Developer API** feature. On Vertex AI, reference files in Cloud Storage (`gs://...`) or send them inline instead (see [Multimodal Features](Multimodal-Features)). `DownloadFileAsync` and `RegisterFilesAsync` throw `NotSupportedException` on Vertex AI.
 
-The `FileClient` offers methods for uploading files (from a file path or a stream), retrieving file metadata, listing files, and deleting files.
+## Getting a `FileClient`
 
----
+### From `GeminiModel.Files`
 
-## Using `Files` Property on `GeminiModel`
-
-When working with the Gemini SDK, the `GeminiModel` class comes with an initialized `Files` property of type `FileClient`. This means you can use the methods directly on the `GeminiModel.Files` property, without creating or initializing a separate `FileClient`.
-
-For example:
+`GeminiModel` (created with `GoogleAi.CreateGeminiModel`) comes with a `FileClient` in its `Files` property, so you don't need to create one:
 
 ```csharp
-// Assuming you have an instance of GeminiModel called 'geminiModel'
-// You can directly call the FileClient methods through geminiModel.Files
+using GenerativeAI;
+using GenerativeAI.Clients;
+using GenerativeAI.Types;
 
-string filePath = "path/to/my/file.txt"; // Replace with the actual file path
+var geminiModel = new GoogleAi("YOUR_API_KEY").CreateGeminiModel(GoogleAIModels.Gemini38Flash);
 
+var remoteFile = await geminiModel.Files!.UploadFileAsync(
+    "path/to/my/file.txt",
+    progressCallback: progress => Console.WriteLine($"Upload Progress: {progress:F2}%"));
+
+Console.WriteLine($"File uploaded successfully. Remote File Name: {remoteFile.Name}");
+```
+
+`GeminiModel` also has shortcuts: `UploadFileAsync(filePath, progressCallback)`, `GetFileAsync(fileId)` and `AwaitForFileStateActive(file, maxSeconds)`.
+
+### Standalone
+
+```csharp
+var fileClient = new FileClient(new GoogleAIPlatformAdapter("YOUR_API_KEY"));
+```
+
+## 1. Uploading Files
+
+### From a file path (`UploadFileAsync`)
+
+The display name is the file name without its extension, and the MIME type is detected from the extension.
+
+```csharp
 try
 {
-    var remoteFile = await geminiModel.Files.UploadFileAsync(
-        filePath,
-        progressCallback: (progress) =>
-        {
-            Console.WriteLine($"Upload Progress: {progress:F2}%");
-        }
-    );
+    RemoteFile remoteFile = await fileClient.UploadFileAsync(
+        "path/to/my/video.mp4",
+        progressCallback: progress => Console.WriteLine($"Upload Progress: {progress:F2}%"));
 
-    Console.WriteLine($"File uploaded successfully. Remote File Name: {remoteFile.Name}");
+    Console.WriteLine($"Uploaded: {remoteFile.Name} ({remoteFile.Uri})");
 }
 catch (Exception ex)
 {
@@ -38,170 +53,138 @@ catch (Exception ex)
 }
 ```
 
-With this approach, you do not need a separate `new FileClient()` call; the methods are already available from your `GeminiModel` instance.
-
----
-
-### 1. Uploading Files
-
-#### Uploading from a File Path (`UploadFileAsync`)
-
-This method uploads a file from the specified path.
+### From a stream (`UploadStreamAsync`)
 
 ```csharp
-// Assuming you have an instance of FileClient called 'fileClient'
-string filePath = "path/to/my/file.txt"; // Replace with the actual file path
+using var fileStream = File.OpenRead("path/to/my/file.txt");
 
-try
-{
-    var remoteFile = await fileClient.UploadFileAsync(
-        filePath,
-        progressCallback: (progress) =>
-        {
-            Console.WriteLine($"Upload Progress: {progress:F2}%");
-        }
-    );
+RemoteFile remoteFile = await fileClient.UploadStreamAsync(
+    fileStream,
+    displayName: "my_uploaded_file",
+    mimeType: "text/plain",
+    progressCallback: progress => Console.WriteLine($"Upload Progress: {progress:F2}%"));
+```
 
-    Console.WriteLine($"File uploaded successfully. Remote File Name: {remoteFile.Name}");
-}
-catch (Exception ex)
+The stream must report its `Length`, and the MIME type must be in `FilesConstants.SupportedMimeTypes`.
+
+## 2. Registering Cloud Storage Files (`RegisterFilesAsync`)
+
+Registers existing `gs://` objects with the Files service, so you can use them in prompts without uploading them again. The SDK needs an OAuth access token with read access to the objects. If you don't pass `accessToken`, it uses the platform's token, authenticator or Application Default Credentials.
+
+```csharp
+RegisterFilesResponse registered = await fileClient.RegisterFilesAsync(
+    new[] { "gs://my-bucket/report.pdf", "gs://my-bucket/chart.png" },
+    accessToken: null,                // optional OAuth token
+    quotaProjectId: "my-gcp-project"); // optional, sent as x-goog-user-project
+
+foreach (var file in registered.Files ?? new List<RemoteFile>())
+    Console.WriteLine($"{file.Name} -> {file.Uri} (source: {file.Source})");
+```
+
+Registered files have `Source == Source.REGISTERED`.
+
+## 3. Getting File Metadata (`GetFileAsync`)
+
+```csharp
+RemoteFile remoteFile = await fileClient.GetFileAsync("files/your-file-id");
+Console.WriteLine($"File Name: {remoteFile.Name}, Size: {remoteFile.SizeBytes}, State: {remoteFile.State}");
+```
+
+`RemoteFile` properties include `Name`, `DisplayName`, `MimeType`, `SizeBytes`, `CreateTime`, `UpdateTime`, `ExpirationTime`, `Sha256Hash`, `Uri`, `DownloadUri`, `State` (`PROCESSING`, `ACTIVE`, `FAILED`), `Source` (`UPLOADED`, `GENERATED`, `REGISTERED`), `Error` and `VideoMetadata`.
+
+## 4. Listing Files (`ListFilesAsync`)
+
+```csharp
+var response = await fileClient.ListFilesAsync(pageSize: 20); // max 100
+
+foreach (var file in response.Files ?? new List<RemoteFile>())
+    Console.WriteLine($"File Name: {file.Name}, Display Name: {file.DisplayName}");
+
+if (!string.IsNullOrEmpty(response.NextPageToken))
 {
-    Console.WriteLine($"Error uploading file: {ex.Message}");
+    var next = await fileClient.ListFilesAsync(pageSize: 20, pageToken: response.NextPageToken);
 }
 ```
 
-#### Uploading from a Stream (`UploadStreamAsync`)
-
-This method uploads a file from a provided stream.
+## 5. Deleting Files (`DeleteFileAsync`)
 
 ```csharp
-// Assuming you have an instance of FileClient called 'fileClient'
-using var fileStream = File.OpenRead("path/to/my/file.txt"); // Or any other stream source
-string displayName = "my_uploaded_file";
-string mimeType = "text/plain"; // Or the appropriate MIME type
-
-try
-{
-    var remoteFile = await fileClient.UploadStreamAsync(
-        fileStream,
-        displayName,
-        mimeType,
-        progressCallback: (progress) =>
-        {
-            Console.WriteLine($"Upload Progress: {progress:F2}%");
-        }
-    );
-
-    Console.WriteLine($"File uploaded successfully. Remote File Name: {remoteFile.Name}");
-}
-catch (Exception ex)
-{
-    Console.WriteLine($"Error uploading file: {ex.Message}");
-}
+await fileClient.DeleteFileAsync("files/your-file-id");
 ```
 
----
+## 6. Downloading Generated Files (`DownloadFileAsync`, `DownloadFileToPathAsync`)
 
-### 2. Retrieving File Metadata (`GetFileAsync`)
-
-This method retrieves the metadata for a specific remote file.
+Files the API **generated**, for example videos from Veo, can be downloaded. Files you uploaded can't. Check `RemoteFile.DownloadUri` or `RemoteFile.Source == Source.GENERATED` first.
 
 ```csharp
-// Assuming you have an instance of FileClient called 'fileClient'
-string fileName = "files/your-file-id"; // Replace with the actual file name/ID
+// Into memory
+byte[] bytes = await fileClient.DownloadFileAsync("files/generated-file-id");
 
-try
+// From a RemoteFile (throws ArgumentException if it has no DownloadUri)
+byte[] bytes2 = await fileClient.DownloadFileAsync(remoteFile);
+
+// Stream to any writable stream without buffering the whole file
+await using (var output = File.Create("video.mp4"))
 {
-    var remoteFile = await fileClient.GetFileAsync(fileName);
-    Console.WriteLine($"File Name: {remoteFile.Name}, Size: {remoteFile.SizeBytes}");
+    await fileClient.DownloadFileAsync(remoteFile, output);
 }
-catch (Exception ex)
-{
-    Console.WriteLine($"Error retrieving file metadata: {ex.Message}");
-}
+
+// Straight to a local path
+await fileClient.DownloadFileToPathAsync("files/generated-file-id", "video.mp4");
 ```
 
----
+The `name` can be `files/{id}`, `{id}`, or the file's download or URI URL.
 
-### 3. Listing Files (`ListFilesAsync`)
+## 7. Waiting for a File to Become Active (`AwaitForFileStateActiveAsync`)
 
-This method lists the files owned by the project. You can use `pageSize` and `pageToken` for pagination.
-
-```csharp
-// Assuming you have an instance of FileClient called 'fileClient'
-try
-{
-    var response = await fileClient.ListFilesAsync(pageSize: 20); // Optional page size
-
-    foreach (var file in response.Files)
-    {
-        Console.WriteLine($"File Name: {file.Name}, Display Name: {file.DisplayName}");
-    }
-
-    if (!string.IsNullOrEmpty(response.NextPageToken))
-    {
-        // Use response.NextPageToken to retrieve the next page of results
-        Console.WriteLine($"Next Page Token: {response.NextPageToken}");
-    }
-}
-catch (Exception ex)
-{
-    Console.WriteLine($"Error listing files: {ex.Message}");
-}
-```
-
----
-
-### 4. Deleting Files (`DeleteFileAsync`)
-
-This method deletes a remote file.
+Video and other large files are processed after upload. Wait for the file to become `ACTIVE` before you use it in a prompt:
 
 ```csharp
-// Assuming you have an instance of FileClient called 'fileClient'
-string fileName = "files/your-file-id"; // Replace with the actual file name/ID
-
-try
-{
-    await fileClient.DeleteFileAsync(fileName);
-    Console.WriteLine("File deleted successfully.");
-}
-catch (Exception ex)
-{
-    Console.WriteLine($"Error deleting file: {ex.Message}");
-}
-```
-
----
-
-### 5. Waiting for File State Active (`AwaitForFileStateActiveAsync`)
-
-This method waits until a file is in the ACTIVE state.
-
-```csharp
-// Assuming you have an instance of FileClient called 'fileClient'
-var remoteFile = await fileClient.GetFileAsync("files/your-file-id");
-await fileClient.AwaitForFileStateActiveAsync(remoteFile, 60, cancellationToken: default);
+var remoteFile = await fileClient.UploadFileAsync("lecture.mp4");
+await fileClient.AwaitForFileStateActiveAsync(remoteFile, maxSeconds: 300, cancellationToken: CancellationToken.None);
 Console.WriteLine("File is now active.");
 ```
 
----
+If processing fails, it throws `GenerativeAIException`.
+
+## Using a File in a Prompt
+
+```csharp
+var request = new GenerateContentRequest();
+request.AddRemoteFile(remoteFile);
+request.AddText("Summarize this video.");
+
+var response = await geminiModel.GenerateContentAsync(request);
+Console.WriteLine(response.Text());
+
+// Or pass the file URI and MIME type directly
+var response2 = await geminiModel.GenerateContentAsync("Summarize this video.", remoteFile.Uri!, remoteFile.MimeType!);
+```
 
 ## Important Considerations
 
-- **File Size Limits**: There are limits on the size of files that can be uploaded. The `FileTooLargeException` is thrown if the file exceeds the limit.  
-- **MIME Types**: Ensure you use correct MIME types when uploading files from a stream.  
-- **Error Handling**: Implement proper error handling to manage potential exceptions during file operations.  
-- **Authentication**: The `FileClient` relies on the same authentication mechanism as other Gemini API clients. Make sure you have configured authentication correctly.  
+- **File size limits**: Uploads are limited to `FilesConstants.MaxUploadFileSize` (2 GB). Larger files throw `FileTooLargeException`. Missing files throw `FileNotFoundException`.
+- **MIME types**: Unsupported MIME types throw `NotSupportedException`. Set the correct type when you upload from a stream.
+- **Errors**: API failures throw `GenerativeAI.Exceptions.ApiException` (`ErrorCode`, `ErrorStatus`, `ErrorMessage`).
+- **Authentication**: `FileClient` uses the credentials of its platform adapter. `RegisterFilesAsync` also needs an OAuth token. See [Authentication](Authentication).
+- **Cancellation**: Every method accepts a `CancellationToken`.
 
----
+## Related Pages
+
+- [Multimodal Features](Multimodal-Features)
+- [Generate Content](Generate-Content)
+- [Context Caching](Context-Caching)
 
 ## API Reference
 
-- [UploadFileAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=UploadFileAsync)  
-- [UploadStreamAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=UploadStreamAsync)  
-- [GetFileAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=GetFileAsync)  
-- [ListFilesAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=ListFilesAsync)  
-- [DeleteFileAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=DeleteFileAsync)  
-- [AwaitForFileStateActiveAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=AwaitForFileStateActiveAsync)  
-- [RemoteFile](https://gunpal5.github.io/generative-ai/search.html?SearchText=RemoteFile)  
-- [ListFilesResponse](https://gunpal5.github.io/generative-ai/search.html?SearchText=ListFilesResponse)  
+- [FileClient](https://gunpal5.github.io/generative-ai/search.html?SearchText=FileClient)
+- [UploadFileAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=UploadFileAsync)
+- [UploadStreamAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=UploadStreamAsync)
+- [RegisterFilesAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=RegisterFilesAsync)
+- [GetFileAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=GetFileAsync)
+- [ListFilesAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=ListFilesAsync)
+- [DeleteFileAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=DeleteFileAsync)
+- [DownloadFileAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=DownloadFileAsync)
+- [AwaitForFileStateActiveAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=AwaitForFileStateActiveAsync)
+- [RemoteFile](https://gunpal5.github.io/generative-ai/search.html?SearchText=RemoteFile)
+- [ListFilesResponse](https://gunpal5.github.io/generative-ai/search.html?SearchText=ListFilesResponse)

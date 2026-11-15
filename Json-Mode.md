@@ -1,142 +1,137 @@
-## Introduction
-The Google Generative AI SDK for C# simplifies working with JSON data returned by Gemini models. This page explains how to use the SDK's features for automatic and manual JSON handling.
+JSON mode makes Gemini return structured JSON that matches a C# type. The SDK builds the response schema from your class, sends it with the request and deserializes the reply. It can also return enum values or pull JSON blocks out of free-form text.
 
-## Details
-The SDK offers two primary approaches for handling JSON responses: automatic deserialization and manual parsing.
+Package: `Google_GenerativeAI`. Setup: [Initialization](Initialization).
 
----
-
-### 1. Automatic JSON Handling
-This approach streamlines the process of receiving and using JSON data by automatically deserializing the response into a C# object.
-
-#### Using [GenerateObjectAsync<T>](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateObjectAsync)
-This method directly deserializes the JSON response into an object of the specified type `T`.  
-`GenerateObjectAsync<T>` has several overloads to simplify creating requests.
-
-##### With a Text Prompt
 ```csharp
+using GenerativeAI;
+using GenerativeAI.Types;
+
+var model = new GoogleAi("YOUR_API_KEY").CreateGenerativeModel(GoogleAIModels.Gemini38Flash);
+
 public class SampleJsonClass
 {
     public string? Name { get; set; }
     public int Age { get; set; }
 }
-
-var person = await googleAI.GenerateObjectAsync<SampleJsonClass>("Give me a JSON object representing a person.");
-
-if (person != null)
-{
-    Console.WriteLine($"Name: {person.Name}, Age: {person.Age}");
-}
 ```
-This is the simplest form, directly passing the text prompt to the method.
 
-##### With a Content Object
+## 1. Automatic JSON Handling
+
+### `GenerateObjectAsync<T>`
+
+Sets JSON mode with a schema built from `T`, sends the request and returns the deserialized object (or `null`).
+
+#### With a text prompt
+
 ```csharp
-var content = new Content("Give me a JSON object representing a person.");
-var person = await googleAI.GenerateObjectAsync<SampleJsonClass>(content);
-
+var person = await model.GenerateObjectAsync<SampleJsonClass>("Give me a JSON object representing a person.");
 if (person != null)
-{
     Console.WriteLine($"Name: {person.Name}, Age: {person.Age}");
-}
 ```
-This overload allows you to create a `Content` object with more options (e.g., specifying a role) if needed.
 
-##### With a List of [Part](https://gunpal5.github.io/generative-ai/search.html?SearchText=Part) Objects
+#### With a list of `Part` objects
+
+Use parts to mix text with images or other media:
+
 ```csharp
-var parts = new List<Part>
-{
-    new Part { Text = "Give me a JSON object representing a person." }
-};
-var person = await googleAI.GenerateObjectAsync<SampleJsonClass>(parts);
-
-if (person != null)
-{
-    Console.WriteLine($"Name: {person.Name}, Age: {person.Age}");
-}
+var parts = new List<Part> { new Part { Text = "Give me a JSON object representing a person." } };
+var person = await model.GenerateObjectAsync<SampleJsonClass>(parts);
 ```
-This overload is useful when you need more fine-grained control over the request content, using `Part` objects for different modalities.
 
-##### Full Request Example
-The underlying [GenerateContentRequest](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateContentRequest) can still be used for maximum flexibility:
+#### With a full request
 
 ```csharp
 var request = new GenerateContentRequest();
 request.AddText("Give me a JSON object representing a person.");
 
-var person = await googleAI.GenerateObjectAsync<SampleJsonClass>(request);
-
-if (person != null)
-{
-    Console.WriteLine($"Name: {person.Name}, Age: {person.Age}");
-}
+var person = await model.GenerateObjectAsync<SampleJsonClass>(request);
 ```
 
----
+To build the request from a `Content` object, add it with `request.AddContent(content)` and then call the request overload.
 
-#### Using [GenerateContentAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateContentAsync) and [ToObject<T>](https://gunpal5.github.io/generative-ai/search.html?SearchText=ToObject)
-This approach first retrieves the raw JSON response and then deserializes it using the `ToObject<T>` extension method.  
-This approach is still useful when you need access to the full `GenerateContentResponse` object, not just the deserialized object. The overloads for `GenerateObjectAsync<T>` are generally preferred if you only need the deserialized object.
+### `GenerateContentAsync<T>` and `ToObject<T>`
+
+Use this form when you also need the full `GenerateContentResponse`, for example for usage metadata or finish reasons:
 
 ```csharp
 var request = new GenerateContentRequest();
 request.AddText("Give me a JSON object representing a person.");
 
-var response = await googleAI.GenerateContentAsync(request);
+GenerateContentResponse response = await model.GenerateContentAsync<SampleJsonClass>(request);
 var person = response.ToObject<SampleJsonClass>();
-
-if (person != null)
-{
-    Console.WriteLine($"Name: {person.Name}, Age: {person.Age}");
-}
 ```
 
----
+### `UseJsonMode<T>` on the request
 
-#### Using [UseJsonMode<T>](https://gunpal5.github.io/generative-ai/search.html?SearchText=UseJsonMode)
-The `UseJsonMode<T>` extension method configures the `GenerateContentRequest` to expect a JSON response of a specific type. This is used in conjunction with `GenerateContentAsync`.
+`UseJsonMode<T>()` sets `ResponseMimeType = "application/json"` and a `ResponseSchema` generated from `T`. Use it with the regular `GenerateContentAsync`:
 
 ```csharp
 var request = new GenerateContentRequest();
-request.UseJsonMode<SampleJsonClass>(); // Important: Specify the expected type
+request.UseJsonMode<SampleJsonClass>();
 request.AddText("Give me a JSON object representing a person.");
 
-var response = await googleAI.GenerateContentAsync(request); // No generic type here
-var person = response.ToObject<SampleJsonClass>(); // Now convert the response
-
-if (person != null)
-{
-    Console.WriteLine($"Name: {person.Name}, Age: {person.Age}");
-}
+var response = await model.GenerateContentAsync(request);
+var person = response.ToObject<SampleJsonClass>();
 ```
-This ensures the SDK is prepared to handle a JSON response of the specified type.
 
----
+### Lists of objects
 
-### 2. Manual JSON Parsing
-This method provides more control over the JSON processing, allowing you to extract and parse JSON blocks directly.
-
-#### Request
-Create a standard `GenerateContentRequest`. You can optionally specify the expected MIME type and schema.
+For an array response, use `List<T>` as the type argument:
 
 ```csharp
-var request1 = new GenerateContentRequest();
-request1.AddText("Give me some JSON.");
+List<SampleJsonClass>? people =
+    await model.GenerateObjectAsync<List<SampleJsonClass>>("Give me three people as JSON.");
+```
 
-var request2 = new GenerateContentRequest();
-request2.GenerationConfig = new GenerationConfig()
+When a free-text response contains several separate JSON objects, `response.ToObjects<T>()` deserializes each block that matches `T` and returns them as a `List<T>`.
+
+### Model-level JSON mode
+
+Set `model.UseJsonMode = true` to make the model return JSON for every request. JSON mode can't be combined with Google Search, code execution or legacy grounding. Combining them throws `NotSupportedException`.
+
+## 2. Enum Mode
+
+`GenerateEnumAsync<T>` (or `request.UseEnumMode<T>()`) uses the `text/x.enum` MIME type, which limits the answer to one value of the enum:
+
+```csharp
+public enum Sentiment { Positive, Neutral, Negative }
+
+var sentiment = await model.GenerateEnumAsync<Sentiment>("Classify: 'I love this product!'");
+Console.WriteLine(sentiment);
+
+// Or manually
+var request = new GenerateContentRequest();
+request.UseEnumMode<Sentiment>();
+request.AddText("Classify: 'The service was slow.'");
+var response = await model.GenerateContentAsync(request);
+var value = response.ToEnum<Sentiment>();
+```
+
+## 3. Manual Schema and JSON Parsing
+
+### Setting the schema yourself
+
+`GenerationConfig.ResponseSchema` takes a `Schema` (OpenAPI subset). `GoogleSchemaHelper.ConvertToSchema<T>()` builds one from a type. `ResponseJsonSchema` takes a raw JSON Schema as a `JsonNode`.
+
+```csharp
+var request = new GenerateContentRequest();
+request.GenerationConfig = new GenerationConfig
 {
     ResponseMimeType = "application/json",
-    ResponseSchema = new SampleJsonClass()
+    ResponseSchema = GoogleSchemaHelper.ConvertToSchema<SampleJsonClass>()
 };
-request2.AddText("Give me a really good response.");
+request.AddText("Give me a really good response.");
 ```
 
-#### Response
-Use [ExtractJsonBlocks](https://gunpal5.github.io/generative-ai/search.html?SearchText=ExtractJsonBlocks) to get the raw JSON blocks from the response, and then use [ToObject<T>](https://gunpal5.github.io/generative-ai/search.html?SearchText=ToObject) to deserialize them.
+### Extracting JSON blocks from text
+
+Without JSON mode, models often wrap JSON in Markdown code fences. `ExtractJsonBlocks()` finds those blocks, and `JsonBlock.ToObject<T>()` deserializes each one:
 
 ```csharp
-var response = await googleAI.GenerateContentAsync(request1); // Use one of the requests from above
+var request = new GenerateContentRequest();
+request.AddText("Give me some JSON describing two people.");
+
+var response = await model.GenerateContentAsync(request);
 var jsonBlocks = response.ExtractJsonBlocks();
 var myObjects = jsonBlocks.Select(block => block.ToObject<SampleJsonClass>());
 
@@ -146,22 +141,45 @@ foreach (var obj in myObjects)
         Console.WriteLine($"Name: {obj.Name}, Age: {obj.Age}");
 }
 ```
-This code extracts the JSON blocks and then deserializes each block into a `SampleJsonClass` object.
 
----
+`ExtractJsonBlocks()` and `ToObject<T>()` are also available on `Content`, and `ExtractJsonBlocks()` on plain `string`.
+
+## Serializer Options and NativeAOT
+
+`model.GenerateObjectJsonSerializerOptions` controls how schemas are built and responses are deserialized. With NativeAOT or trimming, where reflection is disabled, pass options that include a source-generated `JsonSerializerContext` for your types:
+
+```csharp
+model.GenerateObjectJsonSerializerOptions = new JsonSerializerOptions
+{
+    TypeInfoResolver = MyJsonContext.Default
+};
+
+// Extension methods also accept options
+var person = response.ToObject<SampleJsonClass>(MyJsonContext.Default.Options);
+```
+
+See [NativeAOT and Trimming Guidelines](NativeAOT-and-Trimming-Guidelines).
 
 ## Important Considerations
-1. **Supported Types**: While the SDK simplifies JSON handling, ensure that the types you use for deserialization are compatible with the JSON structure. Complex types like `Dictionary` might not be fully supported.  
-2. **Error Handling**: Implement proper error handling to manage cases where the JSON response cannot be deserialized into the specified type.  
-3. **Model Compatibility**: Ensure the model you are using is designed to return JSON responses.
 
----
+1. **Supported types**: The schema is built from public properties. Very dynamic types such as `Dictionary<,>` or `object` may not map well to a Gemini schema.
+2. **Null results**: `ToObject<T>` and `GenerateObjectAsync<T>` return `null` when the response can't be deserialized. Check the result before you use it.
+3. **Model compatibility**: Check that the model you use supports structured output (JSON mode and response schemas).
+
+## Related Pages
+
+- [Generate Content](Generate-Content)
+- [Function Calling](Function-Calling)
+- [NativeAOT and Trimming Guidelines](NativeAOT-and-Trimming-Guidelines)
 
 ## API Reference
-- [GenerateContentAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateContentAsync)  
-- [GenerateObjectAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateObjectAsync)  
-- [GenerateContentRequest](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateContentRequest)  
-- [GenerationConfig](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerationConfig)  
-- [ToObject](https://gunpal5.github.io/generative-ai/search.html?SearchText=ToObject)  
-- [ExtractJsonBlocks](https://gunpal5.github.io/generative-ai/search.html?SearchText=ExtractJsonBlocks)  
+
+- [GenerateObjectAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateObjectAsync)
+- [GenerateEnumAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateEnumAsync)
+- [GenerateContentAsync](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateContentAsync)
+- [GenerateContentRequest](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateContentRequest)
+- [GenerationConfig](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerationConfig)
+- [ToObject](https://gunpal5.github.io/generative-ai/search.html?SearchText=ToObject)
+- [ExtractJsonBlocks](https://gunpal5.github.io/generative-ai/search.html?SearchText=ExtractJsonBlocks)
 - [UseJsonMode](https://gunpal5.github.io/generative-ai/search.html?SearchText=UseJsonMode)
+- [GoogleSchemaHelper](https://gunpal5.github.io/generative-ai/search.html?SearchText=GoogleSchemaHelper)

@@ -1,82 +1,99 @@
-## Introduction
+# NativeAOT and Trimming Guidelines
 
-This page outlines the guidelines for using the Google Generative AI SDK with NativeAOT and trimming. NativeAOT and trimming can significantly reduce the size and startup time of your application, but they require careful consideration of reflection and dynamic code generation.
+NativeAOT and trimming make applications smaller and faster to start, but they restrict runtime reflection and dynamic code generation. This page explains which parts of the SDK work without changes and where you need to supply your own `JsonSerializerContext`.
 
-## Details
+## What works without changes
 
-The core features and code-generated function tools of the Google Generative AI SDK are designed to be compatible with NativeAOT and trimming without requiring manual changes. However, features that rely on `JsonMode` and reflection-based QuickTools necessitate explicit configuration of `JsonSerializerContext`.
+- **SDK request and response types.** All built-in types are serialized with System.Text.Json source generation, so no reflection-based serialization is needed for the SDK's own types:
+  - `TypesSerializerContext` (namespace `GenerativeAI.Types`): the core context used by `DefaultSerializerOptions.Options` for content generation, chat, embeddings, files, caching, models, batch, Live API setup, auth tokens and more.
+  - Separate contexts for newer API areas. Each client puts its context first in its own resolver chain:
 
-### JsonMode
+    | Context | Used by |
+    |---|---|
+    | `FileSearchSerializerContext` | `FileSearchStoresClient` (File Search stores and documents) |
+    | `InteractionsSerializerContext` | `InteractionsClient` (Interactions API) and, for shared types, the agent API clients |
+    | `WebhooksSerializerContext` | `WebhooksClient` |
+    | `TuningSerializerContext` | `TuningClient` |
+    | `AgentApisSerializerContext` | `AgentsClient`, `VoicesClient`, `EnvironmentsClient`, `TriggersClient`, `CredentialsClient`, `DecisionsClient` |
 
-When using `JsonMode`, you must create a `JsonSerializerContext` that includes all the types used in your JSON schema. This allows the NativeAOT compiler to generate the necessary serialization code at compile time, eliminating the need for runtime reflection.
+    These are separate contexts rather than partials of `TypesSerializerContext` because the System.Text.Json source generator shipped for net6.0 to net10.0 and netstandard2.0 fails when `[JsonSerializable]` attributes are split across partial declarations.
+- **Source-generated function tools.** Tools defined with `[FunctionTool]` or `[GenerateJsonSchema]` (see [Function Calling](Function-Calling)) generate their schemas and call code at compile time.
+
+The repository's `tests/AotTest` project (`<PublishAot>true</PublishAot>`) exercises these paths.
+
+## What needs your own `JsonSerializerContext`
+
+Your own types are not known to the SDK's contexts. You must register them when you use:
+
+- **JSON mode** (`GenerateObjectAsync<T>`, `UseJsonMode<T>`, `ToObject<T>`), see [JSON Mode](Json-Mode)
+- **Reflection-based `QuickTool` / `QuickTools`**, for parameter and return types
+
+### JSON mode
 
 ```csharp
 using System.Text.Json.Serialization;
-using Google.GenerativeAI;
+using GenerativeAI;
 
-// Example Data Class
 public class MyData
 {
-    public string Name { get; set; }
+    public string Name { get; set; } = string.Empty;
     public int Age { get; set; }
 }
 
 [JsonSerializable(typeof(MyData))]
 public partial class MyDataJsonContext : JsonSerializerContext { }
-
-//Option 1 add to global type resolvers
-DefaultSerializerOptions.CustomTypeResolvers.Add(MyDataJsonContext.Default);
-
-//Option 2 add to GenerativeModel class instance
-generativeModel.GenerateObjectJsonSerializerOptions = MyDataJsonContext.Default.Options
-
-//Option 3 pass it as argument
-GenerateContentRequest request = new GenerateContentRequest()
-request.UseJsonMode<MyData>(MyDataJsonContext.Default.Options)
-
 ```
 
-## QuickTools (Reflection-based)
-
-For QuickTools that rely on reflection, you must also provide a `JsonSerializerContext` that includes all class type arguments and return types used in the tools.
+Then register it in one of three ways (see [Passing a JsonSerializerContext](#passing-a-jsonserializercontext)):
 
 ```csharp
-public class ToolInput
-{
-    public string InputText { get; set; }
-}
+// Option 1: global
+DefaultSerializerOptions.CustomJsonTypeResolvers.Add(MyDataJsonContext.Default);
 
-public class ToolOutput
-{
-    public int Result { get; set; }
-}
+// Option 2: per GenerativeModel instance
+generativeModel.GenerateObjectJsonSerializerOptions = MyDataJsonContext.Default.Options;
 
-public ToolOutput MyToolMethod(ToolInput input)
-{
-   return new ToolOutput { Result = input.InputText.Length };
-}
+// Option 3: per request / response
+var request = new GenerateContentRequest();
+request.UseJsonMode<MyData>(MyDataJsonContext.Default.Options);
+```
+
+### QuickTools (reflection-based)
+
+Register every parameter type and return type used by the tool:
+
+```csharp
+using System.Text.Json.Serialization;
+using GenerativeAI;
+using GenerativeAI.Tools;
+
+public class ToolInput  { public string InputText { get; set; } = string.Empty; }
+public class ToolOutput { public int Result { get; set; } }
 
 [JsonSerializable(typeof(ToolInput))]
 [JsonSerializable(typeof(ToolOutput))]
 public partial class MyToolJsonContext : JsonSerializerContext { }
 
-//Option 1 add to global type resolvers
-DefaultSerializerOptions.CustomTypeResolvers.Add(MyDataJsonContext.Default);
+public static class MyTools
+{
+    public static ToolOutput MyToolMethod(ToolInput input) => new() { Result = input.InputText.Length };
+}
 
-//Option 2 pass it into the constructor
-var quickTool = new QuickTool(MyToolMethod,options:MyToolJsonContext.Default.Options)
+// Option 1: global
+DefaultSerializerOptions.CustomJsonTypeResolvers.Add(MyToolJsonContext.Default);
 
+// Option 2: pass the options to the constructor
+var quickTool = new QuickTool(MyTools.MyToolMethod, options: MyToolJsonContext.Default.Options);
 ```
 
-## Passing JsonSerializerContext
+`QuickTools(Delegate[] delegates, JsonSerializerOptions? options = null)` accepts the same options for several delegates.
 
-You can pass the `JsonSerializerContext` in three ways:
+## Passing a JsonSerializerContext
 
-1. **Global Configuration:** Add the `JsonSerializerContext` to `DefaultSerializerOptions.CustomJsonTypeResolvers` during application initialization. This makes the context available throughout the application.
+1. **Global.** Add the context to `DefaultSerializerOptions.CustomJsonTypeResolvers` at startup. It is then used by JSON mode and QuickTools everywhere in the application.
 
     ```csharp
-    using System.Text.Json;
-    using Google.GenerativeAI;
+    using GenerativeAI;
 
     public static void ConfigureJsonContext()
     {
@@ -84,28 +101,26 @@ You can pass the `JsonSerializerContext` in three ways:
     }
     ```
 
-2. **GenerativeModel Scope:** Set the `GenerateObjectJsonSerializerOptions` property of a `GenerativeAI` instance. This makes the context available within the scope of the `GenerativeModel` class.
+2. **`GenerativeModel` scope.** Set `GenerateObjectJsonSerializerOptions` on a model instance. You can skip this if the context is already registered globally.
 
     ```csharp
-    using System.Text.Json;
-    using Google.GenerativeAI;
+    using GenerativeAI;
 
-    public async Task UseModelScopedContext(string apiKey, string modelName, string prompt)
+    public async Task<MyData?> UseModelScopedContext(string apiKey, string prompt)
     {
-        var googleAI = new GenerativeAI(apiKey);
-        
-        var model = googleAI.GenerativeModel(modelName);
+        var googleAi = new GoogleAi(apiKey);
+        var model = googleAi.CreateGenerativeModel(GoogleAIModels.Gemini38Flash);
         model.GenerateObjectJsonSerializerOptions = MyDataJsonContext.Default.Options;
-       
-        //Use JsonMode specific overloads
-        var obj = await model.GenerateObjectAsync<T>(...);
+
+        return await model.GenerateObjectAsync<MyData>(prompt);
     }
     ```
 
-3. **Request/Response Level:** Pass the `JsonSerializerOptions` to `GenerateContentRequest.UseJsonMode<T>(options)` and `GenerateContentResponse.ToObject<T>(options)`.
+3. **Request / response level.** Pass the options to `GenerateContentRequest.UseJsonMode<T>(options)` and `GenerateContentResponse.ToObject<T>(options)`.
 
     ```csharp
-    using Google.GenerativeAI;
+    using GenerativeAI;
+    using GenerativeAI.Types;
 
     public async Task UseRequestSpecificContext(GenerativeModel model, string prompt)
     {
@@ -116,13 +131,24 @@ You can pass the `JsonSerializerContext` in three ways:
         var response = await model.GenerateContentAsync(request);
         var myData = response.ToObject<MyData>(MyDataJsonContext.Default.Options);
 
-        Console.WriteLine($"Name: {myData.Name}, Age: {myData.Age}");
+        Console.WriteLine($"Name: {myData?.Name}, Age: {myData?.Age}");
     }
     ```
 
-## Important Considerations
+## Microsoft.Extensions.AI
 
-- **Complete Type Registration:** Ensure that all types used in `JsonMode` and QuickTools are registered in the `JsonSerializerContext`. Failure to do so will result in runtime errors.  
-- **Performance:** Pre-generating serialization code using `JsonSerializerContext` improves performance and reduces startup time in NativeAOT environments.  
-- **Trimming:** When trimming, the compiler will remove unused code. Providing a `JsonSerializerContext` ensures that necessary serialization code is preserved.  
-- **Reflection Limitations:** NativeAOT and trimming significantly restrict the use of runtime reflection. Rely on code generation and explicit type registration to avoid issues.
+`GenerativeAIChatClient` and the other MEAI adapters (see [Microsoft.Extensions.AI IChatClient](Microsoft.Extensions.AI-IChatClient-Implementation)) use the same serialization. For tools, prefer `[FunctionTool(MeaiFunctionTool = true)]` or `[GenerateJsonSchema(MeaiFunctionTool = true)]` and their generated `AsMeaiTools()`. If you use `new QuickTool(...).AsMeaiTool()`, register your types as shown above.
+
+## Important considerations
+
+- **Register every type.** All types used in JSON mode and QuickTools must be in a `JsonSerializerContext`; a missing type causes a runtime error in AOT or trimmed builds.
+- **Performance.** Pre-generated serialization code also improves startup time and throughput.
+- **Trimming.** The trimmer removes unused code; a `JsonSerializerContext` keeps the serialization code your types need.
+- **Reflection limits.** Prefer source generation and explicit type registration over runtime reflection.
+- **Check warnings.** Publish with `dotnet publish -c Release` (with `PublishAot` or `PublishTrimmed`) and fix any `IL2026`/`IL3050` warnings that point at your own reflection-based code.
+
+## Related pages
+
+- [Function Calling](Function-Calling)
+- [JSON Mode](Json-Mode)
+- [Microsoft.Extensions.AI IChatClient](Microsoft.Extensions.AI-IChatClient-Implementation)

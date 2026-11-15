@@ -1,148 +1,144 @@
-## Introduction
+Gemini models accept images, video, audio, PDFs and text files together with a text prompt. This page shows how to attach that media to a request: by local file path, inline data, an uploaded file or a remote URI.
 
-This page explains how to use multimodal features with the Google Generative AI C# SDK. Multimodal capabilities allow you to combine different data types, such as text and images, to generate more comprehensive and insightful responses from the model. This SDK provides easy-to-use methods to leverage these features.
+Package: `Google_GenerativeAI`. Setup: [Initialization](Initialization).
 
-## Details
+## Ways to Attach Media
 
-The `GenerativeModel` class provides methods to handle multimodal input. These methods allow you to include local files (images, videos, audio) directly in your requests.
+| Method | Where | Notes |
+|---|---|---|
+| `GeminiModel.GenerateContentAsync(prompt, filePath)` / `StreamContentAsync(prompt, filePath)` | Gemini API | Small files of a supported type are sent inline. Larger files (up to 2 GB) are uploaded with the Files API, and the call waits for them to become `ACTIVE`. |
+| `request.AddInlineFile(filePath)` | Both | Reads the file and sends it inline as base64 (keep inline data under about 20 MB). |
+| `request.AddInlineData(base64, mimeType)` | Both | You provide the base64 data yourself. |
+| `request.AddRemoteFile(RemoteFile)` | Gemini API | A file uploaded with `FileClient`. See [Files Client](Files-Client). |
+| `request.AddRemoteFile(uri, mimeType)` | Both | A Files API URI, a `gs://` URI (Vertex AI) or a public URL. |
 
----
-
-### Identifying Objects in an Image
-
-This example demonstrates how to identify objects within an image.
+The file-path overloads are on `GeminiModel`. Create one with `GoogleAi.CreateGeminiModel(...)`.
 
 ```csharp
-// Arrange
-var googleAI = new GoogleAI(apiKey); // Replace with your actual API key
-var model = googleAI.CreateGeminiModel(modelName); // Replace with your desired model name
+using GenerativeAI;
+using GenerativeAI.Types;
+
+var googleAI = new GoogleAi("YOUR_API_KEY");
+GeminiModel model = googleAI.CreateGeminiModel(GoogleAIModels.Gemini38Flash);
+```
+
+## Identifying Objects in an Image (request builder)
+
+```csharp
 var request = new GenerateContentRequest();
-request.AddInlineFile("image.png"); // Add the image file
-request.AddText("Identify objects in the image?"); // Add the text prompt
+request.AddInlineFile("image.png");
+request.AddText("Identify objects in the image?");
 
-// Act
 var result = await model.GenerateContentAsync(request);
-
-// Use the result
-var text = result.Text();
-Console.WriteLine(text);
+Console.WriteLine(result.Text());
 ```
 
----
-
-### Identifying an Image with File Path
-
-This example shows how to identify an image using its file path directly with the simplified method.
+## Image by File Path
 
 ```csharp
-
-var googleAI = new GoogleAI(apiKey); // Replace with your actual API key
-var model = googleAI.CreateGeminiModel(modelName); // Replace with your desired model name
-string prompt = "Identify objects in the image?";
-string imageFile = "image.png";
-
-
-var result = await model.GenerateContentAsync(prompt, imageFile);
-
-// Use the result
-var text = result.Text();
-Console.WriteLine(text);
+var result = await model.GenerateContentAsync("Identify objects in the image?", "image.png");
+Console.WriteLine(result.Text());
 ```
 
----
-
-### Processing Video with File Path
-
-This example demonstrates how to process a video file.
+## Video by File Path
 
 ```csharp
-
-var googleAI = new GoogleAI(apiKey); // Replace with your actual API key
-var model = googleAI.CreateGeminiModel(modelName); // Replace with your desired model name
-string prompt = "Describe this video?";
-string videoFile = "TestData/testvideo.mp4";
-
-
-var result = await model.GenerateContentAsync(prompt, videoFile);
-
-// Use the result
-var text = result.Text();
-Console.WriteLine(text);
+var result = await model.GenerateContentAsync("Describe this video?", "TestData/testvideo.mp4");
+Console.WriteLine(result.Text());
 ```
 
----
+Large videos are uploaded with the Files API first. `GeminiModel.TimeoutForFileStateCheck` (seconds, default 300) sets how long the call waits for the file to finish processing.
 
-### Processing Audio with File Path
-
-This example shows how to process an audio file.
+## Audio by File Path
 
 ```csharp
-// Arrange
-var googleAI = new GoogleAI(apiKey); // Replace with your actual API key
-var model = googleAI.CreateGeminiModel(modelName); // Replace with your desired model name
-string prompt = "Describe this audio?";
-string audioFile = "TestData/testaudio.mp3";
-
-// Act
-var result = await model.GenerateContentAsync(prompt, audioFile);
-
-// Use the result
-var text = result.Text();
-Console.WriteLine(text);
+var result = await model.GenerateContentAsync("Describe this audio?", "TestData/testaudio.mp3");
+Console.WriteLine(result.Text());
 ```
 
----
-
-### Streaming with Multimodal Input
-
-You can also use streaming with multimodal input.
+## Streaming with Multimodal Input
 
 ```csharp
-var googleAI = new GoogleAI(apiKey); // Replace with your actual API key
-var model = googleAI.CreateGeminiModel(modelName); // Replace with your desired model name
-var imageFile = "image.png";
-string prompt = "Identify objects in the image?";
-
-await foreach (var response in model.StreamContentAsync(prompt, imageFile))
+await foreach (var chunk in model.StreamContentAsync("Identify objects in the image?", "image.png"))
 {
-    Console.WriteLine($"Chunk: {response.Text()}");
+    Console.WriteLine($"Chunk: {chunk.Text()}");
 }
 ```
 
----
+## Chat with Multimodal Input and Streaming
 
-### Chat with Multimodal and Streaming
-
-This example combines chat, multimodal input, and streaming.
+`ChatSession` has no file-path overload. Add the file to a request instead:
 
 ```csharp
-var googleAI = new GoogleAI(apiKey); // Replace with your actual API key
-var model = googleAI.CreateGeminiModel(modelName); // Replace with your desired model name
-var imageFile = "image.png";
-string prompt = "Identify objects in the image?";
-var chatSession = model.StartChat();
+var chat = model.StartChat();
 
-await foreach (var response in chatSession.StreamContentAsync(prompt, imageFile))
+var request = new GenerateContentRequest();
+request.AddInlineFile("image.png");
+request.AddText("Identify objects in the image?");
+
+await foreach (var chunk in chat.StreamContentAsync(request))
 {
-    Console.WriteLine($"Chunk: {response.Text()}");
+    Console.Write(chunk.Text());
 }
 
-var response2 = await chatSession.GenerateContentAsync("can you estimate number of blueberries?");
+var response2 = await chat.GenerateContentAsync("Can you estimate the number of blueberries?");
 Console.WriteLine(response2.Text());
 ```
 
----
+## Using an Uploaded File
+
+```csharp
+RemoteFile file = await model.Files!.UploadFileAsync("report.pdf");
+await model.Files.AwaitForFileStateActiveAsync(file, 120, CancellationToken.None);
+
+var request = new GenerateContentRequest();
+request.AddRemoteFile(file);
+request.AddText("Summarize this report.");
+
+var response = await model.GenerateContentAsync(request);
+```
+
+## Vertex AI
+
+On Vertex AI, models created with `VertexAI.CreateGenerativeModel` are plain `GenerativeModel` instances without the file-path overloads. Use inline data, or reference files in Cloud Storage:
+
+```csharp
+var vertex = new VertexAI("your-project-id", "global");
+var vModel = vertex.CreateGenerativeModel(VertexAIModels.Gemini.Gemini38Flash);
+
+var request = new GenerateContentRequest();
+request.AddRemoteFile("gs://cloud-samples-data/generative-ai/audio/pixel.mp3", "audio/mp3");
+request.AddText("What is this audio about?");
+
+var response = await vModel.GenerateContentAsync(request);
+```
+
+## Media Resolution
+
+`GenerationConfig.MediaResolution` (`MEDIA_RESOLUTION_LOW`, `MEDIA_RESOLUTION_MEDIUM` or `MEDIA_RESOLUTION_HIGH`) trades image and video detail against token cost:
+
+```csharp
+request.GenerationConfig = new GenerationConfig { MediaResolution = MediaResolution.MEDIA_RESOLUTION_LOW };
+```
 
 ## Important Considerations
 
-- **File Paths:** Ensure that the file paths provided are correct and accessible by the application.  
-- **Supported File Types:** The model supports various file types for images, videos, and audio. Refer to the official documentation for a complete list of supported MIME types.  
-- **Model Capabilities:** Multimodal capabilities depend on the specific model being used. Confirm that your chosen model supports the desired multimodal features.  
-- **Streaming:** When streaming, remember that responses can come in chunks. You need to handle these partial responses and combine them if you need the complete output.
+- **File paths**: Make sure the paths exist and your application can read them. Missing files throw `FileNotFoundException`.
+- **Supported types**: The SDK checks MIME types against `InlineMimeTypes.AllowedMimeTypes` (inline) and `FilesConstants.SupportedMimeTypes` (upload). Unsupported types throw `NotSupportedException`.
+- **Model capabilities**: Check that your model supports the input modality you send.
+- **Streaming**: Chunks are partial. Join them if you need the complete output.
+
+## Related Pages
+
+- [Files Client](Files-Client)
+- [Generate Content](Generate-Content)
+- [Streaming](Streaming)
+- [Chat Session](Chat-Session)
 
 ## API Reference
 
-- [GenerateContentRequest](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateContentRequest)  
-- [GenerateContentResponse](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateContentResponse)  
-- [GeminiModel](https://gunpal5.github.io/generative-ai/search.html?SearchText=GeminiModel)  
-- [ChatSession](https://gunpal5.github.io/generative-ai/search.html?SearchText=ChatSession)  
+- [GenerateContentRequest](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateContentRequest)
+- [GenerateContentResponse](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateContentResponse)
+- [GeminiModel](https://gunpal5.github.io/generative-ai/search.html?SearchText=GeminiModel)
+- [ChatSession](https://gunpal5.github.io/generative-ai/search.html?SearchText=ChatSession)
+- [RemoteFile](https://gunpal5.github.io/generative-ai/search.html?SearchText=RemoteFile)

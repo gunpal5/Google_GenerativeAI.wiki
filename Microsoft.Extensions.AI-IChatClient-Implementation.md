@@ -1,101 +1,241 @@
-## Introduction
-This document describes the `GenerativeAIChatClient` class, which implements the `IChatClient` interface from `Microsoft.Extensions.AI`. This implementation allows developers to seamlessly integrate Google's Generative AI models, specifically Gemini, into applications built using Microsoft's AI abstractions and dependency injection patterns. To use this functionality, you will need to install the [**Google_GenerativeAI.Microsoft**](https://www.nuget.org/packages/Google_GenerativeAI.Microsoft) NuGet package. This document will detail how to use this package.
+# Microsoft.Extensions.AI Integration (IChatClient)
 
-## Details
-The `GenerativeAIChatClient` class provides a wrapper around the core `GenerativeModel` from the **Google_GenerativeAI** SDK, adapting it to the `IChatClient` interface. This allows for a consistent and familiar way to interact with Gemini models within .NET applications that utilize the `Microsoft.Extensions.AI` library.
+The **Google_GenerativeAI.Microsoft** package implements the [Microsoft.Extensions.AI](https://learn.microsoft.com/en-us/dotnet/ai/microsoft-extensions-ai) (MEAI) abstractions on top of the SDK, so Gemini can be used anywhere an `IChatClient`, `IEmbeddingGenerator` or `IImageGenerator` is expected, including MEAI middleware (function invocation, logging, caching, telemetry) and dependency injection.
 
-## Key Features and Functionality
-1. **IChatClient Implementation**: The `GenerativeAIChatClient` class implements all the necessary methods and properties of the `IChatClient` interface, including `CompleteAsync`, `CompleteStreamingAsync`, and the `Metadata` property.  
-2. **Constructor Overloads**: The class offers constructors that accept either an API key or an `IPlatformAdapter` (for platform-specific configurations), providing flexibility in how the underlying `GenerativeModel` is initialized. A `modelName` parameter allows you to specify which Gemini model to use (defaults to `GoogleAIModels.DefaultGeminiModel`).  
-3. **Asynchronous Operations**: The `CompleteAsync` and `CompleteStreamingAsync` methods are asynchronous, ensuring that your application remains responsive while interacting with the Generative AI models.  
-4. **Streaming Support**: The `CompleteStreamingAsync` method enables streaming responses, allowing you to process and display the generated content as it becomes available.  
-5. **Chat History Handling**: The `IChatClient` interface itself manages the chat history. You provide the current set of `ChatMessage` objects, and the client handles the context internally.  
-6. **Dependency Injection Integration**: The client is designed to be easily registered with .NET's dependency injection container, making it simple to manage and use within your application.
+| MEAI abstraction | Implementation | Wraps |
+|---|---|---|
+| `IChatClient` | `GenerativeAIChatClient` | `GenerativeModel` |
+| `IEmbeddingGenerator<string, Embedding<float>>` | `GenerativeAIEmbeddingGenerator` | `EmbeddingModel` (see [Embeddings](Embeddings)) |
+| `IImageGenerator` | `GenerativeAIImageGenerator` (Gemini image models), `GenerativeAIImagenGenerator` (Imagen, Vertex AI only) | see [Image Generation](Image-Generation) |
 
-## Code Examples
+## Installation
 
-### 1. Basic Usage (Non-Streaming)
+```bash
+dotnet add package Google_GenerativeAI.Microsoft
+```
+
+The package references **Microsoft.Extensions.AI.Abstractions 10.x on net8.0 and net9.0**, and **11.x on net10.0, net11.0, netstandard2.0 and net462**. Middleware such as `UseFunctionInvocation()` and the `AddChatClient(...)` DI helper come from the separate `Microsoft.Extensions.AI` package; add it if you use them, with the same major version.
+
+## Creating the client
 
 ```csharp
+using GenerativeAI;
 using GenerativeAI.Microsoft;
 using Microsoft.Extensions.AI;
 
-// ... in your service registration ...
-services.AddScoped<IChatClient>(provider => 
-    new GenerativeAIChatClient(Environment.GetEnvironmentVariable("GOOGLE_API_KEY")));
+// Gemini API with an API key (model defaults to GoogleAIModels.DefaultGeminiModel)
+IChatClient client = new GenerativeAIChatClient(apiKey, GoogleAIModels.Gemini38Flash);
 
-// ... in your application code ...
-public async Task<string> GetResponseAsync(string userMessage)
+// Any platform adapter, e.g. Vertex AI
+IChatClient vertexClient = new GenerativeAIChatClient(
+    new VertextPlatformAdapter(projectId: "my-project", region: "us-central1"),
+    VertexAIModels.Gemini.Gemini38Flash);
+```
+
+Constructors:
+
+- `GenerativeAIChatClient(string apiKey, string modelName = GoogleAIModels.DefaultGeminiModel, bool autoCallFunction = true)`
+- `GenerativeAIChatClient(IPlatformAdapter adapter, string modelName = GoogleAIModels.DefaultGeminiModel, bool autoCallFunction = true)`
+
+The underlying `GenerativeModel` is available through the `model` property.
+
+## Basic usage
+
+```csharp
+ChatResponse response = await client.GetResponseAsync("What is the capital of France?");
+Console.WriteLine(response.Text);
+```
+
+### Conversation history
+
+`IChatClient` is stateless: pass the whole conversation each time and append the replies.
+
+```csharp
+var history = new List<ChatMessage>
 {
-    var chatHistory = new List<ChatMessage> { new ChatMessage(AuthorRole.User, userMessage) };
-    ChatCompletion completion = await _chatClient.CompleteAsync(chatHistory);
-    return completion.Content;
+    new(ChatRole.System, "You are a helpful assistant."),
+    new(ChatRole.User, "Give me three names for a cat.")
+};
+
+ChatResponse reply = await client.GetResponseAsync(history);
+history.AddMessages(reply);
+
+history.Add(new ChatMessage(ChatRole.User, "Which one is the shortest?"));
+reply = await client.GetResponseAsync(history);
+Console.WriteLine(reply.Text);
+```
+
+System messages, together with `ChatOptions.Instructions`, become the Gemini system instruction.
+
+### Streaming
+
+```csharp
+await foreach (ChatResponseUpdate update in client.GetStreamingResponseAsync("Write a haiku about the sea."))
+{
+    Console.Write(update.Text);
 }
 ```
 
-### 2. Streaming Usage
+### Chat options
 
 ```csharp
-using GenerativeAI.Microsoft;
-using Microsoft.Extensions.AI;
-
-// ... in your application code ...
-public async IAsyncEnumerable<string> StreamResponseAsync(string userMessage)
+var options = new ChatOptions
 {
-    var chatHistory = new List<ChatMessage> { new ChatMessage(AuthorRole.User, userMessage) };
-    await foreach (var update in _chatClient.CompleteStreamingAsync(chatHistory))
+    Temperature = 0.7f,
+    MaxOutputTokens = 1024,
+    TopP = 0.9f,
+    TopK = 40,
+    StopSequences = new List<string> { "END" },
+    Seed = 42,
+    ResponseFormat = ChatResponseFormat.Json // or ChatResponseFormat.ForJsonSchema(...)
+};
+
+ChatResponse response = await client.GetResponseAsync(history, options);
+```
+
+`Temperature`, `TopP`, `TopK`, `MaxOutputTokens`, `StopSequences`, `Seed`, `PresencePenalty`, `FrequencyPenalty` and `ResponseFormat` map to Gemini's `GenerationConfig`. A JSON schema in `ResponseFormat` is converted to the schema subset Gemini accepts. Structured output helpers such as `client.GetResponseAsync<T>(...)` from `Microsoft.Extensions.AI` work as well.
+
+### Gemini-specific options
+
+Use `ChatOptions.AdditionalProperties` with the keys in `AdditionalPropertiesKeys`:
+
+| Key | Value type | Gemini setting |
+|---|---|---|
+| `AdditionalPropertiesKeys.ThinkingBudget` | `int?` | `ThinkingConfig.ThinkingBudget` |
+| `AdditionalPropertiesKeys.ThinkingConfigIncludeThoughts` | `bool?` | `ThinkingConfig.IncludeThoughts` |
+| `AdditionalPropertiesKeys.ResponseModalities` | `List<Modality>` | `ResponseModalities` (for example text + image) |
+| `AdditionalPropertiesKeys.ImageConfigAspectRatio` | `string` | `ImageConfig.AspectRatio` |
+| `AdditionalPropertiesKeys.ImageConfigImageSize` | `string` | `ImageConfig.ImageSize` |
+| `AdditionalPropertiesKeys.ImageOutputOptionsMimeType` | `string` | `ImageConfig.ImageOutputOptions.MimeType` |
+| `AdditionalPropertiesKeys.ImageOutputOptionsCompressionQuality` | `int` | `ImageConfig.ImageOutputOptions.CompressionQuality` |
+| `"ResponseLogprobs"` / `"Logprobs"` | `bool?` / `int?` | log probabilities |
+
+```csharp
+var options = new ChatOptions
+{
+    AdditionalProperties = new AdditionalPropertiesDictionary
     {
-        yield return update.Content;
+        [AdditionalPropertiesKeys.ThinkingBudget] = 1024,
+        [AdditionalPropertiesKeys.ThinkingConfigIncludeThoughts] = true
     }
-}
+};
 ```
 
-### 3. Using ChatOptions
+Thought signatures returned by Gemini 3.x are kept in the `AdditionalProperties` of the returned contents (key `AdditionalPropertiesKeys.ThoughtSignature`) and sent back when you pass the messages in the next request, which multi-turn function calling with thinking models needs.
+
+### Multimodal input
+
+Add `DataContent` (bytes plus media type) to a message; it is sent as inline data. `DataContent` larger than 20 MB is uploaded through the Files API automatically instead. To reference a file you already uploaded (see [Files Client](Files-Client)), use the SDK's `RemoteFileContent(RemoteFile remoteFile, string? mimeType = null)` from `GenerativeAI.Microsoft.Extensions`. Other content types such as `UriContent` are not converted and are skipped.
 
 ```csharp
-using GenerativeAI.Microsoft;
-using Microsoft.Extensions.AI;
-
-// ... in your application code ...
-public async Task<string> GetResponseWithOptionsAsync(string userMessage, ChatOptions options)
+var message = new ChatMessage(ChatRole.User, new List<AIContent>
 {
-    var chatHistory = new List<ChatMessage> { new ChatMessage(AuthorRole.User, userMessage) };
-    ChatCompletion completion = await _chatClient.CompleteAsync(chatHistory, options);
-    return completion.Content;
-}
+    new TextContent("Describe this picture."),
+    new DataContent(await File.ReadAllBytesAsync("photo.jpg"), "image/jpeg")
+});
+
+ChatResponse response = await client.GetResponseAsync(message);
 ```
 
-### 4. Configuration with Dependency Injection
+## Function calling
+
+### Built-in function calling (default)
+
+With `autoCallFunction: true` (the default) the client runs the `AIFunction`s in `ChatOptions.Tools` itself and sends the results back to the model:
+
+```csharp
+var options = new ChatOptions
+{
+    Tools = new List<AITool> { AIFunctionFactory.Create(GetWeather) }
+};
+
+ChatResponse response = await client.GetResponseAsync("What's the weather in Paris?", options);
+Console.WriteLine(response.Text);
+
+[Description("Gets the current weather for a city")]
+static string GetWeather(string city) => $"It's sunny in {city}.";
+```
+
+### Hosted tools
+
+`HostedWebSearchTool` in `ChatOptions.Tools` turns on Gemini's Google Search tool, and `HostedCodeInterpreterTool` turns on code execution.
+
+### Using MEAI's FunctionInvokingChatClient
+
+To use MEAI's function-invocation middleware instead, turn the built-in loop off with `autoCallFunction: false`:
+
+```csharp
+IChatClient client = new GenerativeAIChatClient(apiKey, GoogleAIModels.Gemini38Flash, autoCallFunction: false)
+    .AsBuilder()
+    .UseFunctionInvocation()
+    .Build();
+```
+
+You can also change it later with the `AutoCallFunction` property.
+
+### Tools from the SDK's tool generators
+
+The source-generated and reflection-based tools from `Google_GenerativeAI.Tools` (see [Function Calling](Function-Calling)) convert to MEAI tools:
+
+```csharp
+// Method-based: [FunctionTool(MeaiFunctionTool = true)]
+options.Tools = new Tools([GetCurrentDateTime]).AsMeaiTools();
+
+// Interface-based: [GenerateJsonSchema(MeaiFunctionTool = true)]
+options.Tools = new WeatherService().AsMeaiTools();
+
+// Reflection-based
+options.Tools = new List<AITool> { new QuickTool(GetCurrentDateTime).AsMeaiTool() };
+```
+
+### v4.0.0 fixes
+
+- **Parallel function calls:** when the model asks for several functions in one turn, the model's function-call turn is added to the history once, followed by all function results in one turn. Earlier versions repeated the function-call turn for every call.
+- **Streaming function-call detection:** `GetStreamingResponseAsync` collects parts across the whole stream, so function calls are found even when the last chunk only carries the finish reason (common with newer models).
+- **`user` role for function results:** results are sent with the `user` role because Gemini 3.x rejects the `function` role.
+
+## Dependency injection
 
 ```csharp
 using GenerativeAI.Microsoft;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 
-// ...
+string apiKey = Environment.GetEnvironmentVariable("GOOGLE_API_KEY")!;
 
-public void ConfigureServices(IServiceCollection services)
+// Plain registration (Google_GenerativeAI.Microsoft only)
+services.AddSingleton<IChatClient>(_ => new GenerativeAIChatClient(apiKey));
+
+// Or with the MEAI builder and middleware (needs the Microsoft.Extensions.AI package)
+services.AddChatClient(_ => new GenerativeAIChatClient(apiKey, GoogleAIModels.Gemini38Flash, autoCallFunction: false))
+        .UseFunctionInvocation();
+```
+
+Inject `IChatClient` into your services:
+
+```csharp
+public class MyChatService(IChatClient chatClient)
 {
-    // Get API key from environment variables (recommended).
-    string apiKey = Environment.GetEnvironmentVariable("GOOGLE_API_KEY");
-
-    // Basic configuration:
-    services.AddScoped<IChatClient>(provider => new GenerativeAIChatClient(apiKey));    
+    public async Task<string> AskAsync(string userMessage)
+    {
+        ChatResponse response = await chatClient.GetResponseAsync(userMessage);
+        return response.Text;
+    }
 }
 ```
 
-## Important Considerations
-1. **Installation**: Before using this functionality, make sure you have installed the **Google_GenerativeAI.Microsoft** NuGet package. You can install it using the NuGet Package Manager or the .NET CLI:  
-   ```bash
-   Install-Package Google_GenerativeAI.Microsoft
-   ```
-2. **API Key Management**: Store your API key securely. Avoid hardcoding it directly in your code. Environment variables or user secrets are recommended.  
-3. **Error Handling**: Implement proper error handling to manage potential exceptions during API calls.  
-4. **Rate Limiting**: Be mindful of the API rate limits and implement appropriate strategies to handle them.  
-5. **Context Window**: Large conversations might exceed the model's context window. Consider strategies for managing conversation history and truncating older messages if necessary.  
-6. **Model Selection**: The `modelName` parameter allows you to select the appropriate Gemini model for your task. Consider the capabilities and cost implications of different models.
+For the SDK's own DI integration (`IGenerativeAiService`), see [Web Application Integration](Web-Application-Integration).
+
+## Important considerations
+
+1. **API keys:** keep keys out of source code; use environment variables, user secrets or a secret store.
+2. **Errors:** handle exceptions from API calls (for example `GenerativeAIException` and HTTP errors).
+3. **Rate limits:** respect the API's rate limits and add retries or throttling where needed.
+4. **Context window:** long conversations can exceed the model's context window; trim or summarize older messages.
+5. **Model choice:** pick the model for your task and budget; see [Supported Models](Supported-Models).
 
 ## References
-- [Google_GenerativeAI.Microsoft NuGet Package](https://www.nuget.org/packages/Google_GenerativeAI.Microsoft)
-- [Link to Microsoft.Extensions.AI Documentation](https://learn.microsoft.com/en-us/dotnet/ai/ai-extensions)
 
+- [Google_GenerativeAI.Microsoft on NuGet](https://www.nuget.org/packages/Google_GenerativeAI.Microsoft)
+- [Microsoft.Extensions.AI documentation](https://learn.microsoft.com/en-us/dotnet/ai/microsoft-extensions-ai)
+- [Function Calling](Function-Calling) · [Image Generation](Image-Generation) · [Embeddings](Embeddings) · [MCP Integration](MCP-(Model-Context-Protocol)-Integration)

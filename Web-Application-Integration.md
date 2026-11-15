@@ -1,92 +1,123 @@
-# Introduction
-This page provides instructions on integrating the Google Generative AI SDK into your **.NET** web applications using the [**Google_GenerativeAI.Web**](https://www.nuget.org/packages/Google_GenerativeAI.Web/) NuGet package. This package provides extension methods for the `IServiceCollection` interface, simplifying the setup and configuration of the Google Generative AI services within your application.
+# Web Application Integration
 
----
+The [**Google_GenerativeAI.Web**](https://www.nuget.org/packages/Google_GenerativeAI.Web/) package registers the SDK with the .NET dependency injection container. It adds `IServiceCollection` extension methods that bind `GenerativeAIOptions`, set up authentication, and register `IGenerativeAiService`, which you inject into controllers, minimal API handlers or other services.
 
-# Installation
-To begin, install the [**Google_GenerativeAI.Web**](https://www.nuget.org/packages/Google_GenerativeAI.Web/) NuGet package in your project:
+The package targets net6.0 to net10.0 (plus net11.0) and netstandard2.0. It depends on `Google_GenerativeAI` and `Google_GenerativeAI.Auth`.
+
+## Installation
 
 ```bash
-Install-Package Google_GenerativeAI.Web
+dotnet add package Google_GenerativeAI.Web
 ```
 
-You can find the NuGet package here: [Google_GenerativeAI.Web](https://www.nuget.org/packages/Google_GenerativeAI.Web/)
+## Registering the services
 
----
+All overloads live in `GenerativeAI.Web.ServiceCollectionExtension` and register `IGenerativeAiService` as a transient service.
 
-# Setup and Configuration
-The **Google_GenerativeAI.Web** package offers several extension methods for `IServiceCollection` to configure the SDK:
-
-## AddGenerativeAI()
-This method provides various overloads to register the Google Generative AI services with your dependency injection container.
-
-### 1. Basic Configuration:
-This overload uses environment variables and default values for configuration.
+### 1. From environment variables
 
 ```csharp
 using GenerativeAI.Web;
 
-public void ConfigureServices(IServiceCollection services)
-{
-    services.AddGenerativeAI();
-    //... other services
-}
+builder.Services.AddGenerativeAI();
 ```
 
-### 2. Configuration with Options:
-This overload allows you to pass a `GenerativeAIOptions` object to configure the services.
+With no explicit options, values come from environment variables:
+
+| Option | Environment variable | Default |
+|---|---|---|
+| `Credentials.ApiKey` | `GOOGLE_API_KEY` | empty |
+| `ProjectId` | `GOOGLE_PROJECT_ID` | none |
+| `Region` | `GOOGLE_REGION` | `us-central1` |
+| `Model` | `GOOGLE_AI_MODEL` | `GoogleAIModels.DefaultGeminiModel` |
+| `IsVertex` | none | `true` if `GOOGLE_PROJECT_ID` is set, otherwise `false` |
+| `ExpressMode` | none | `false` |
+
+### 2. With a `GenerativeAIOptions` object
 
 ```csharp
+using GenerativeAI;
 using GenerativeAI.Web;
 
-public void ConfigureServices(IServiceCollection services)
+builder.Services.AddGenerativeAI(new GenerativeAIOptions
 {
-    GenerativeAIOptions options = new GenerativeAIOptions()
+    Model = GoogleAIModels.Gemini38Flash,
+    Credentials = new GoogleAICredentials
     {
-        ProjectId = "your-project-id",
-        Region = "us-central1",
-        Model = GoogleAIModels.DefaultGeminiModel, // Example: Explicitly set the model
-        IsVertex = false, //Example: Set IsVertex flag
-        ExpressMode = false // Example : Set express mode
-    };
-
-    services.AddGenerativeAI(options);
-    //... other services
-}
+        ApiKey = Environment.GetEnvironmentVariable("GOOGLE_API_KEY")
+                 ?? throw new InvalidOperationException("GOOGLE_API_KEY is not set")
+    }
+});
 ```
 
-### 3. Configuration with IConfiguration Section:
-This overload allows you to configure the services using a named section from your **appsettings.json** file. This is a recommended approach for managing configuration.
+For Vertex AI, set `IsVertex = true` with `ProjectId` and `Region` and configure authentication (see below):
 
 ```csharp
-using GenerativeAI.Web;
-
-public void ConfigureServices(IServiceCollection services, IConfiguration configuration)
+builder.Services.AddGenerativeAI(new GenerativeAIOptions
 {
-    services.AddGenerativeAI(configuration.GetSection("GenerativeAI"));
-    //... other services
-}
+    IsVertex = true,
+    ProjectId = "your-project-id",
+    Region = "us-central1",
+    Model = VertexAIModels.Gemini.Gemini38Flash
+}).WithAdc();
 ```
 
-**Example appsettings.json:**
+**v4 behaviour: `IsVertex` inference.** When you pass a `GenerativeAIOptions` object without setting `IsVertex`, and it has an API key but no `ProjectId` (and `ExpressMode` is not `true`), `IsVertex` is set to `false`. The service then uses the Gemini API even if `GOOGLE_PROJECT_ID` happens to be set in the environment. Otherwise an unset `IsVertex` falls back to the environment-based default above. Set `IsVertex` explicitly if you need a specific platform.
+
+### 3. From an `IConfiguration` section
+
+```csharp
+builder.Services.AddGenerativeAI(builder.Configuration.GetSection("GenerativeAI"));
+```
+
+Or by section path (binds with `BindConfiguration` and validates on start):
+
+```csharp
+builder.Services.AddGenerativeAI("GenerativeAI");
+```
+
+**appsettings.json**
 
 ```json
 {
   "GenerativeAI": {
-    "ProjectId": "your-project-id",
-    "Region": "us-central1",
-    "Model": "gemini-pro", // Example: Set the model in configuration
-    "IsVertex": false,
-    "ExpressMode": false,
+    "Model": "models/gemini-3.8-flash",
     "Credentials": {
-        "ApiKey": "YOUR_API_KEY" // Or other credential configuration as needed
+      "ApiKey": "YOUR_API_KEY"
     }
-  },
-  // ... other configuration
+  }
 }
 ```
 
-**GenerativeAIOptions Class:**
+Vertex AI:
+
+```json
+{
+  "GenerativeAI": {
+    "IsVertex": true,
+    "ProjectId": "your-project-id",
+    "Region": "us-central1",
+    "Model": "gemini-3.8-flash",
+    "ExpressMode": false
+  }
+}
+```
+
+With a configuration section, an unset `IsVertex` uses the environment-based default (`true` only when `GOOGLE_PROJECT_ID` is set).
+
+### 4. With an action
+
+```csharp
+builder.Services.AddGenerativeAI(options =>
+{
+    options.Model = GoogleAIModels.Gemini38Flash;
+    options.Credentials = new GoogleAICredentials(Environment.GetEnvironmentVariable("GOOGLE_API_KEY")!);
+});
+```
+
+`services.ConfigureGenerativeAI(options => { ... })` adjusts the options after registration.
+
+### `GenerativeAIOptions`
 
 ```csharp
 public class GenerativeAIOptions : IGenerativeAIOptions
@@ -102,81 +133,93 @@ public class GenerativeAIOptions : IGenerativeAIOptions
 }
 ```
 
-### 4. Configuration with Action:
-This overload allows you to configure the `GenerativeAIOptions` using an action delegate.
+The Gemini API path requires `Credentials.ApiKey`; without it the service throws `InvalidOperationException("API Key is required for Google AI configuration.")` when it is created.
+
+## Authentication
+
+Extension methods set `GenerativeAIOptions.Authenticator` (authenticators come from `Google_GenerativeAI.Auth`):
+
+| Method | Authenticator |
+|---|---|
+| `WithAdc()` | `GoogleCloudAdcAuthenticator` (Application Default Credentials) |
+| `WithServiceAccount(string jsonFilePath)` | `GoogleServiceAccountAuthenticator` from a JSON key file |
+| `WithServiceAccount(string serviceAccountEmail, string certificateFilePath, string passPhrase)` | `GoogleServiceAccountAuthenticator` from a certificate |
+| `WithOAuth(string clientSecretFilePath)` | `GoogleOAuthAuthenticator` |
+
+They return `void`, so call them last:
 
 ```csharp
-using GenerativeAI.Web;
+builder.Services.AddGenerativeAI(options)
+                .WithServiceAccount("path/to/service_account.json");
+```
 
-public void ConfigureServices(IServiceCollection services)
+See [Authentication](Authentication) for details.
+
+## Using `IGenerativeAiService`
+
+```csharp
+public interface IGenerativeAiService
 {
-    services.AddGenerativeAI(options =>
-    {
-        options.ProjectId = "your-project-id";
-        options.Region = "us-central1";
-        options.Model = "gemini-pro";  // Example: Setting model via action
-        //... other options
-    });
-    //... other services
+    IGenerativeAI Platform { get; }
+    IGenerativeModel CreateInstance(string modelName = GoogleAIModels.DefaultGeminiModel);
 }
 ```
 
----
+`CreateInstance` uses its `modelName` argument, not `GenerativeAIOptions.Model`, so pass the model you want.
 
-# Authentication
-The **Google_GenerativeAI.Web** package also provides extension methods to configure authentication for the Generative AI services:
-
-- `WithAdc`: Configures the Google Application Default Credentials (ADC) for authentication.  
-- `WithServiceAccount`: Configures authentication using a Google Service Account.  
-- `WithOAuth`: Configures authentication using Google OAuth.
+### Controller
 
 ```csharp
+using GenerativeAI;
 using GenerativeAI.Web;
-
-public void ConfigureServices(IServiceCollection services)
-{
-    services.AddGenerativeAI()
-          .WithServiceAccount("path/to/your/service_account.json");
-    //... other services
-}
-```
-
----
-
-# Usage
-Once configured, you can inject the `IGenerativeAiService` into your controllers or other services to access the Generative AI functionalities.
-
-```csharp
-using GenerativeAI.Core;
 using Microsoft.AspNetCore.Mvc;
 
-public class MyController : Controller
+[ApiController]
+[Route("gemini")]
+public class GeminiController : ControllerBase
 {
-    private readonly IGenerativeAiService _generativeAIService;
+    private readonly IGenerativeAiService _generativeAiService;
 
-    public MyController(IGenerativeAiService generativeAIService)
-    {
-        _generativeAIService = generativeAIService;
-    }
+    public GeminiController(IGenerativeAiService generativeAiService) =>
+        _generativeAiService = generativeAiService;
 
-    public async Task<IActionResult> GenerateText(string prompt)
+    [HttpGet("generate")]
+    public async Task<string> GenerateAsync(string prompt)
     {
-        var model = _generativeAIService.CreateInstance('gemini-1.5-flash');
-        var response = await model .GenerateContentAsync(prompt);
-        //... process the response
+        var model = _generativeAiService.CreateInstance(GoogleAIModels.Gemini38Flash);
+        var response = await model.GenerateContentAsync(prompt);
+        return response.Text;
     }
 }
 ```
 
----
+### Minimal API
 
-# Important Considerations
-1. Ensure that the necessary environment variables or configuration values are set correctly.  
-2. Choose the appropriate authentication method based on your application's requirements.  
-3. Refer to the Authentication page for more details on authentication options.
+```csharp
+app.MapGet("/generate", async (string prompt, IGenerativeAiService ai) =>
+{
+    var model = ai.CreateInstance(GoogleAIModels.Gemini38Flash);
+    var response = await model.GenerateContentAsync(prompt);
+    return response.Text;
+});
+```
 
----
+`IGenerativeModel` also provides `StreamContentAsync(...)` for streaming responses (see [Streaming](Streaming)). Use `Platform` to reach the underlying `GoogleAi` or `VertexAI` instance.
 
-# API Reference
+A complete sample is in [`samples/WebAppIntegration`](https://github.com/gunpal5/Google_GenerativeAI/tree/main/samples/WebAppIntegration).
+
+## Microsoft.Extensions.AI in web apps
+
+If your app uses `IChatClient`, register `GenerativeAIChatClient` directly; see [Microsoft.Extensions.AI IChatClient](Microsoft.Extensions.AI-IChatClient-Implementation#dependency-injection).
+
+## Important considerations
+
+1. Make sure the environment variables or configuration values are set.
+2. Choose an authentication method that fits your hosting environment (API key, ADC, service account or OAuth).
+3. Keep API keys and service-account files out of source control.
+
+## API reference
+
 - [GenerativeAI.Web](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerativeAI.Web)
 - [IGenerativeAiService](https://gunpal5.github.io/generative-ai/search.html?SearchText=IGenerativeAiService)
+- Related: [Initialization](Initialization) · [Authentication](Authentication) · [Configuration and Error Handling](Configuration-and-Error-Handling)

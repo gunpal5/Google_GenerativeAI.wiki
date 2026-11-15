@@ -1,23 +1,29 @@
-## Introduction
+A `ChatSession` keeps the conversation history for you, so each new message is sent with the earlier turns. You send messages with the same `GenerateContentAsync` and `StreamContentAsync` methods you use on a model. `ChatSession` derives from `GenerativeModel`.
 
-This page explains how to create and use chat sessions with the Google Generative AI C# SDK. Chat sessions provide a way to maintain context and history across multiple interactions with the model, allowing for more natural and engaging conversations. You interact with a chat session using the familiar `GenerateContentAsync` and `StreamContentAsync` methods, leveraging the session's built-in history management.
+Package: `Google_GenerativeAI`. Setup: [Initialization](Initialization).
 
 ## Creating a Chat Session
 
-You can create a chat session using the `StartChat` method of `GenerativeModel`. This method initializes a `ChatSession` object, which manages the conversation history and settings.
-
 ```csharp
-ChatSession session = model.StartChat(); // Starts a new chat session
+using GenerativeAI;
+using GenerativeAI.Types;
+
+var model = new GoogleAi("YOUR_API_KEY").CreateGenerativeModel(GoogleAIModels.Gemini38Flash);
+ChatSession chat = model.StartChat();
 ```
 
-The `StartChat` method accepts several optional parameters:
+`StartChat` accepts these optional parameters:
 
-- **history:** A list of `Content` objects representing the initial chat history. This allows you to start a conversation with a pre-existing context. If not provided, the session starts with an empty history.  
-- **config:** A `GenerationConfig` object to customize the model's generation behavior for the session (e.g., temperature, max output tokens). If not provided, the client's default configuration is used.  
-- **safetySettings:** A collection of `SafetySetting` objects to configure safety filters for the session. If not provided, the client's default safety settings are used.  
-- **systemInstruction:** A string containing instructions for the model that sets the overall behavior of the assistant.
+| Parameter | Description |
+|---|---|
+| `history` | `List<Content>` to start from. Empty when omitted. |
+| `config` | `GenerationConfig` for the session. Defaults to the model's `Config`. |
+| `safetySettings` | `ICollection<SafetySetting>`. Defaults to the model's settings. |
+| `systemInstruction` | System prompt for the session. Defaults to the model's `SystemInstruction`. |
 
-### Example with History
+The session also copies the model's function tools and its Google Search, code execution and retrieval settings.
+
+### With history
 
 ```csharp
 var history = new List<Content>
@@ -26,75 +32,111 @@ var history = new List<Content>
     new Content("Hi there! How can I help you?", Roles.Model)
 };
 
-ChatSession sessionWithHistory = client.StartChat(history: history);
+ChatSession chat = model.StartChat(history: history);
 ```
 
-### Example with Configuration
+### With configuration and a system instruction
 
 ```csharp
-var config = new GenerationConfig
+ChatSession chat = model.StartChat(
+    config: new GenerationConfig { Temperature = 0.8, MaxOutputTokens = 500 },
+    systemInstruction: "You are a friendly travel guide.");
+```
+
+## Sending Messages
+
+### `GenerateContentAsync`
+
+```csharp
+var chat = model.StartChat();
+
+var response = await chat.GenerateContentAsync("What is the capital of France?");
+Console.WriteLine($"Assistant: {response.Text()}");
+
+response = await chat.GenerateContentAsync("And what is its population?");
+Console.WriteLine($"Assistant: {response.Text()}");
+```
+
+### `StreamContentAsync`
+
+```csharp
+var chat = model.StartChat();
+
+await foreach (var chunk in chat.StreamContentAsync("Tell me a story."))
 {
-    Temperature = 0.8f,
-    MaxOutputTokens = 100
-};
+    Console.Write(chunk.Text());
+}
 
-ChatSession sessionWithConfig = client.StartChat(config: config);
-```
-
-## Interacting with the Chat Session
-
-Once you have a `ChatSession` object, you can use it to send messages and receive responses using the `GenerateContentAsync` and `StreamContentAsync` methods. The `ChatSession` object automatically manages the conversation history.
-
-### Using GenerateContentAsync
-
-```csharp
-ChatSession session = client.StartChat();
-
-string userMessage = "What is the capital of France?";
-
-// Correct way to use GenerateContentAsync within a ChatSession:
-
-GenerateContentResponse response = await session.GenerateContentAsync(userMessage); // Pass the request
-
-Console.WriteLine($"Assistant: {response.Text()}");
-
-userMessage = "And what is its population?";
-
-response = await session.GenerateContentAsync(userMessage);
-Console.WriteLine($"Assistant: {response.Text()}");
-
-
-```
-
-### Using StreamContentAsync
-
-```csharp
-ChatSession session = client.StartChat();
-
-string userMessage = "Tell me a story.";
-
+// Or with a request
 var request = new GenerateContentRequest();
-request.AddText(userMessage);
+request.AddText("Now make it shorter.");
 
-await foreach (var response in session.StreamContentAsync(request)) 
+await foreach (var chunk in chat.StreamContentAsync(request))
 {
-    Console.Write(response.Text());
-}
-
-// Or simplified with overloaded method:
-
-await foreach (var response in session.StreamContentAsync(userMessage)) 
-{
-    Console.Write(response.Text());
+    Console.Write(chunk.Text());
 }
 ```
+
+When a stream finishes, the session joins the streamed text into one `model` turn and adds it to the history.
+
+### Images and files in a chat
+
+Build a request with a file and send it through the session:
+
+```csharp
+var request = new GenerateContentRequest();
+request.AddInlineFile("image.png");
+request.AddText("Identify the objects in this image.");
+
+var first = await chat.GenerateContentAsync(request);
+var followUp = await chat.GenerateContentAsync("Can you estimate the number of blueberries?");
+```
+
+See [Multimodal Features](Multimodal-Features) for more ways to attach files.
+
+## Inspecting and Editing History
+
+```csharp
+List<Content> turns = chat.History;          // alternating user / model turns
+Content? lastUser   = chat.LastRequestContent;
+Content? lastModel  = chat.LastResponseContent;
+
+chat.History = new List<Content>();          // reset the conversation
+```
+
+Turns that only carry function calls or function results are not added to `History`. Only the final answer and the prompt that led to it are recorded.
+
+## Saving and Restoring a Session
+
+`CreateChatSessionBackUpData()` captures the history, config, safety settings, system instruction, model, cached content, JSON mode and tool settings. Pass the backup to `StartChat` to restore the session:
+
+```csharp
+using System.Text.Json;
+
+ChatSessionBackUpData backup = chat.CreateChatSessionBackUpData();
+string json = JsonSerializer.Serialize(backup, DefaultSerializerOptions.Options);
+
+// later...
+var restoredBackup = JsonSerializer.Deserialize<ChatSessionBackUpData>(json, DefaultSerializerOptions.Options)!;
+ChatSession restored = model.StartChat(restoredBackup);   // optional: pass List<IFunctionTool> tools
+```
+
+Function tools are code, so they aren't part of the backup. Pass them again through the `tools` parameter, or the session uses the model's `FunctionTools`.
+
+## Related Pages
+
+- [Generate Content](Generate-Content)
+- [Streaming](Streaming)
+- [Function Calling](Function-Calling)
+- [Microsoft.Extensions.AI IChatClient](Microsoft.Extensions.AI-IChatClient-Implementation)
 
 ## API Reference
 
--  [**ChatSession:**](https://gunpal5.github.io/generative-ai/search.html?SearchText=ChatSession)  
--  [**Content:**](https://gunpal5.github.io/generative-ai/search.html?SearchText=Content)  
--  [**Part:**](https://gunpal5.github.io/generative-ai/search.html?SearchText=Part)  
--  [**GenerateContentRequest:**](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateContentRequest)  
--  [**GenerateContentResponse:**](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateContentResponse)  
--  [**GenerationConfig**](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerationConfig)  
--  [**SafetySetting:**](https://gunpal5.github.io/generative-ai/search.html?SearchText=SafetySetting)  
+- [ChatSession](https://gunpal5.github.io/generative-ai/search.html?SearchText=ChatSession)
+- [ChatSessionBackUpData](https://gunpal5.github.io/generative-ai/search.html?SearchText=ChatSessionBackUpData)
+- [Content](https://gunpal5.github.io/generative-ai/search.html?SearchText=Content)
+- [Part](https://gunpal5.github.io/generative-ai/search.html?SearchText=Part)
+- [GenerateContentRequest](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateContentRequest)
+- [GenerateContentResponse](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerateContentResponse)
+- [GenerationConfig](https://gunpal5.github.io/generative-ai/search.html?SearchText=GenerationConfig)
+- [SafetySetting](https://gunpal5.github.io/generative-ai/search.html?SearchText=SafetySetting)
