@@ -7,27 +7,6 @@ Previous release: 3.6.9.
 
 ---
 
-## Update: 4.0.1
-
-4.0.1 keeps the model catalogue in line with Google's model lifecycle.
-
-> **Breaking for code that uses retired models:** constants for models that Google has shut down were removed. See
-> [Supported Models: Removed in 4.0.1](Supported-Models#removed-in-401) for the replacement for each one.
-
-- **Removed constants for shut-down models:**
-  - **Gemini API:** Gemini 2.0, older 2.5 preview and experimental models, Gemma 3 and 3n, `text-embedding-004` and `embedding-001`, Imagen, and Veo.
-  - **Vertex AI:** Gemini 2.0, older 2.5 previews, the `textembedding-gecko` models, `code-gecko`, Imagen, and Veo 2.0 and 3.0.
-- **New model constants:**
-  - `Gemini37Flash` and `Gemini35Flash` on both platforms.
-  - On Vertex AI: `Gemini38FlashCyber`, `Gemini38FlashLiteTts`, `Gemini31FlashImage`, `Gemini31FlashLiteImage`, `Gemini25FlashImage`, `Video.GeminiOmni12Flash`, `Video.Veo31Generate001` and `Video.Veo31FastGenerate001`.
-- **Video:** `VideoGenerationModel` defaults to Veo 3.1 (`veo-3.1-generate-001`).
-- **Live API:** `MultiModalLiveClient` requests audio responses by default, which current Live models require.
-- **Deprecations:**
-  - `ImagenModel`, `GenAI.CreateImageModel`, `GenerativeAIImagenGenerator`, `ImageTextModel` and `VertexAI.CreateImageTextModel` are `[Obsolete]`, because Google has retired those models. See [Image Generation](Image-Generation).
-  - The Vertex AI `Gemini36Flash` and Gemini 2.5 constants are `[Obsolete]` as they reach retirement.
-
----
-
 ## Highlights
 
 - **New APIs:** [Interactions](Interactions-API), [File Search](File-Search), [Webhooks](Webhooks), ephemeral Live API
@@ -180,3 +159,24 @@ See the [Migration Guide v4](Migration-Guide-v4) for code samples.
 - Microsoft.Extensions.* and System.Text.Json: 10.0.15 on net8.0/net9.0; 11.0.0 on net10.0+, netstandard2.0 and net462.
 - Microsoft.Extensions.AI.Abstractions: 10.11.0 on net8.0/net9.0; 11.0.0 elsewhere.
 - ModelContextProtocol 2.4.0, CSharpToJsonSchema 3.10.6, Websocket.Client 5.5.1, Google.Apis.Auth 1.78.0.
+
+---
+
+## Update: 4.0.1
+
+4.0.1 keeps the model catalogue in line with Google's model lifecycle.
+
+> **Breaking for code that uses retired models:** constants for models that Google has shut down were removed. See
+> [Supported Models: Removed in 4.0.1](Supported-Models#removed-in-401) for the replacement for each one.
+
+- **Removed constants for shut-down models:**
+  - **Gemini API:** Gemini 2.0, older 2.5 preview and experimental models, Gemma 3 and 3n, `text-embedding-004` and `embedding-001`, Imagen, and Veo.
+  - **Vertex AI:** Gemini 2.0, older 2.5 previews, the `textembedding-gecko` models, `code-gecko`, Imagen, and Veo 2.0 and 3.0.
+- **New model constants:**
+  - `Gemini37Flash` and `Gemini35Flash` on both platforms.
+  - On Vertex AI: `Gemini38FlashCyber`, `Gemini38FlashLiteTts`, `Gemini31FlashImage`, `Gemini31FlashLiteImage`, `Gemini25FlashImage`, `Video.GeminiOmni12Flash`, `Video.Veo31Generate001` and `Video.Veo31FastGenerate001`.
+- **Video:** `VideoGenerationModel` defaults to Veo 3.1 (`veo-3.1-generate-001`).
+- **Live API:** `MultiModalLiveClient` requests audio responses by default, which current Live models require.
+- **Deprecations:**
+  - `ImagenModel`, `GenAI.CreateImageModel`, `GenerativeAIImagenGenerator`, `ImageTextModel` and `VertexAI.CreateImageTextModel` are `[Obsolete]`, because Google has retired those models. See [Image Generation](Image-Generation).
+  - The Vertex AI `Gemini36Flash` and Gemini 2.5 constants are `[Obsolete]` as they reach retirement.
