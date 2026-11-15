@@ -138,7 +138,7 @@ Pass the corpus name as `corpusIdForRag` when you create the model. It adds a Ve
 
 ```csharp
 var model = vertexAi.CreateGenerativeModel(
-    VertexAIModels.Gemini.Gemini25Flash,     // a model served in your region
+    "gemini-2.5-flash",     // a model served in your region (the newest models are global-only)
     corpusIdForRag: corpus.Name);
 
 var result = await model.GenerateContentAsync("What does the manual say about factory resets?");
@@ -149,7 +149,7 @@ Tune retrieval with `ragRetrievalConfig`:
 
 ```csharp
 var model = vertexAi.CreateGenerativeModel(
-    VertexAIModels.Gemini.Gemini25Flash,
+    "gemini-2.5-flash",
     corpusIdForRag: corpus.Name,
     ragRetrievalConfig: new RagRetrievalConfig
     {

@@ -112,8 +112,15 @@ Other defaults changed to replace retired models:
 
 ### 2.4 Retired model constants now produce warnings
 
-Constants for models that Google has shut down or deprecated are marked `[Obsolete(..., false)]`. Using one gives
-compiler **warning CS0618**, which **breaks the build if you use `TreatWarningsAsErrors`**. Common replacements:
+Constants for models that Google has deprecated are marked `[Obsolete(..., false)]`. Using one gives compiler
+**warning CS0618**, which **breaks the build if you use `TreatWarningsAsErrors`**.
+
+> **4.0.1:** constants for models that Google has already **shut down** were **removed**, so code using them no longer
+> compiles. This covers the Gemini 2.0 and old 2.5 preview models, the old embeddings, Gemma 3 on the Gemini API,
+> every Imagen and retired Veo model, and the gecko models. The full list and replacements are in
+> [Supported Models](Supported-Models#removed-in-401).
+
+Common replacements:
 
 | v3.x constant | Use instead |
 |---|---|

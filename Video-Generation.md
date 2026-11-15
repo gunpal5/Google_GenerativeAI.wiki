@@ -39,7 +39,7 @@ var vertexAi = new VertexAI(
     region: "us-central1",
     authenticator: new GoogleServiceAccountAuthenticator("service-account.json"));
 
-var videoModel = vertexAi.CreateVideoGenerationModel(VertexAIModels.Video.Veo3FastGenerate001);
+var videoModel = vertexAi.CreateVideoGenerationModel(VertexAIModels.Video.Veo31FastGenerate001);
 
 var operation = await videoModel.GenerateVideosAsync(
     "A dog catching a ball in a sunny park",
@@ -65,7 +65,7 @@ if (result?.Done == true && result.Result?.GeneratedVideos is { Count: > 0 } vid
 }
 ```
 
-You can also construct the model directly: `new VideoGenerationModel(platformAdapter, VertexAIModels.Video.Veo3FastGenerate001)`, where `platformAdapter` must be a `VertextPlatformAdapter`.
+You can also construct the model directly: `new VideoGenerationModel(platformAdapter, VertexAIModels.Video.Veo31FastGenerate001)`, where `platformAdapter` must be a `VertextPlatformAdapter`.
 
 ### API
 

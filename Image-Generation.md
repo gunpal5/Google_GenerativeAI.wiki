@@ -132,9 +132,9 @@ warning `CS0618`:
 
 | Obsolete API | Use instead |
 |---|---|
-| `ImagenModel`, `GenAI.CreateImageModel(...)` | `CreateGenerativeModel` with a Gemini image model and the `IMAGE` response modality (see above) |
+| `ImagenModel`, `GenAI.CreateImageModel(...)`, `ImageTextModel`, `VertexAI.CreateImageTextModel()` | `CreateGenerativeModel` with a Gemini image model and the `IMAGE` response modality (see above) |
 | `GenerativeAIImagenGenerator` (Microsoft.Extensions.AI) | `GenerativeAIImageGenerator` |
-| `GoogleAIModels.Imagen.*`, `VertexAIModels.Imagen.*` | `GoogleAIModels.GeminiNanoBanana21`, `Gemini3ProImage` or `Gemini31FlashImage`, and the matching `VertexAIModels.Gemini` constants |
+| `GoogleAIModels.Imagen.*`, `VertexAIModels.Imagen.*` (**removed** in 4.0.1) | `GoogleAIModels.GeminiNanoBanana21`, `Gemini3ProImage` or `Gemini31FlashImage`, and the matching `VertexAIModels.Gemini` constants |
 
 Requests to Imagen models fail with an `ApiException` (HTTP 404), so migrate any remaining Imagen code to the Gemini
 image models.

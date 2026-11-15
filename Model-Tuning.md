@@ -39,7 +39,7 @@ TuningClient geminiTuning = googleAi.CreateTuningClient();
 
 ```csharp
 TuningJob job = await tuning.TuneAsync(
-    VertexAIModels.Gemini.Gemini25Flash,
+    "gemini-2.5-flash",
     new TuningDataset { GcsUri = "gs://my-bucket/tuning/train.jsonl" },
     new CreateTuningJobConfig
     {
