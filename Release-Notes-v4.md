@@ -5,6 +5,9 @@ updated dependencies. Upgrading from 3.x? Read the [Migration Guide v4](Migratio
 
 Previous release: 3.6.9.
 
+For 4.1.0 and later, see the
+[GitHub releases](https://github.com/gunpal5/Google_GenerativeAI/releases).
+
 ---
 
 ## Highlights

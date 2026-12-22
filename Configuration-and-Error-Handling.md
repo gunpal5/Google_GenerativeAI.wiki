@@ -123,6 +123,22 @@ var model = new GenerativeModel(apiKey, GoogleAIModels.Gemini38Flash)
 
 ---
 
+## System.Text.Json version on .NET 8 and .NET 9
+
+On .NET 8 and .NET 9, use System.Text.Json **10.0.x**, which the SDK installs for you. System.Text.Json 11 has no build
+for these versions, and using it causes this error at runtime:
+
+```text
+System.MissingMethodException: Method not found: '... JsonObjectInfoValues`1.set_ObjectCreator(...)'
+```
+
+Since 4.3.0, NuGet reports the problem at restore:
+
+| Message | Cause | Fix |
+|---|---|---|
+| Warning `NU1608` | Your project references System.Text.Json 11 | Change it to 10.0.x, or move to .NET 10 or later |
+| Error `NU1107` | Another package needs System.Text.Json 11 | Use a version of that package that works with 10.0.x. Don't install 11 directly, even though NuGet suggests it |
+
 ## Exceptions
 
 All exception types are in the `GenerativeAI.Exceptions` namespace.

@@ -70,8 +70,10 @@ Useful properties of `Interaction`: `Id`, `Status`, `Steps`, `Usage` (`Interacti
 Request rules (checked by the client before sending; an `ArgumentException` is thrown otherwise):
 
 - Set exactly one of `Model` or `Agent`.
-- `GenerationConfig` and `CachedContent` cannot be used with `Agent`.
+- `GenerationConfig`, `CachedContent`, `CacheControl` and `InputMode` cannot be used with `Agent`.
 - `AgentConfig` cannot be used with `Model`.
+
+To turn off prefix caching for one turn, set `CacheControl = new InteractionCacheControl { Mode = InteractionCacheControlModes.Off }`.
 
 ### Multi-turn conversations
 
@@ -147,6 +149,100 @@ await foreach (var e in client.ResumeStreamAsync(interactionId, lastEventId: las
     // ...
 }
 ```
+
+## Live Interactions (experimental)
+
+`ConnectAsync` runs an interaction over a WebSocket, so you can stream audio, video and text in and receive output as
+it is produced. It works on the Gemini API only (`NotSupportedException` on Vertex AI) and may change in future
+versions.
+
+```csharp
+await using var connection = await client.ConnectAsync(new CreateInteractionEvent
+{
+    Model = "gemini-live-1",
+    Store = false,   // required by gemini-live-1
+    SystemInstruction = "You are a friendly assistant.",
+    GenerationConfig = new InteractionGenerationConfig
+    {
+        AudioConfig = new InteractionAudioConfig { VadMode = InteractionVadModes.Auto }
+    }
+});
+
+// Send 16 kHz PCM audio (the default input format) as it is recorded.
+await connection.SendAsync(InteractionInputAudioAppendEvent.FromBytes(pcmBytes));
+await connection.SendAsync(new InteractionInputAudioStopEvent());
+
+await foreach (var item in connection.ReceiveAsync())
+{
+    switch (item)
+    {
+        case InteractionOutputAudioAppendEvent audio:
+            Play(audio.GetDataBytes());
+            break;
+        case InteractionTranscriptDeltaEvent transcript:
+            Console.Write(transcript.Text);
+            break;
+        case InteractionOutputInterruptedEvent:
+            StopPlayback();
+            break;
+        case InteractionFunctionCallEvent call:
+            await connection.SendAsync(new InteractionFunctionResultEvent
+            {
+                CallId = call.CallId,
+                Name = call.Name,
+                Result = new JsonObject { ["temperature"] = 21 }   // using System.Text.Json.Nodes;
+            });
+            break;
+        case InteractionReconnectionRequiredEvent:
+            // The server will close the connection soon. See "Reconnecting" below.
+            break;
+    }
+}
+```
+
+**Models.** Not every Live API model works here. `gemini-live-1` does, and needs `Store = false`.
+`gemini-live-duplex-1` rejects text input. `gemini-4-live` isn't supported; use it with the
+[Multimodal Live API](Multimodal-Live-API). The server reports a wrong combination as an `InteractionErrorEvent`, so
+handle that event too.
+
+`ConnectAsync(id)` connects to an existing interaction instead. `SendAsync` also takes plain text or several events
+at once.
+
+**Events you can send**
+
+| Event | Purpose |
+|---|---|
+| `InteractionInputAudioAppendEvent`, `InteractionInputAudioStopEvent` | Stream audio |
+| `InteractionInputAudioActivityStartEvent`, `InteractionInputAudioActivityEndEvent` | Mark speech yourself, with `VadMode = InteractionVadModes.Manual` |
+| `InteractionInputVideoAppendEvent` | Send video frames, for example `FromBytes(jpegBytes, "image/jpeg")` |
+| `InteractionInputEvent` | Send content; `Mode` takes a value from `InteractionInputDeliveryModes` |
+| `InteractionFunctionResultEvent` | Return a function result |
+| `InteractionConfigUpdateEvent` | Change the system instruction or tools |
+
+**Events you can receive** (besides the [streaming](#streaming) events)
+
+| Event | Meaning |
+|---|---|
+| `InteractionOutputAudioStartEvent`, `InteractionOutputAudioAppendEvent`, `InteractionOutputAudioStopEvent` | Audio output |
+| `InteractionTranscriptStartEvent`, `InteractionTranscriptDeltaEvent`, `InteractionTranscriptStopEvent` | Transcripts; `Source` on the start event says whose speech it is |
+| `InteractionFunctionCallEvent` | The model calls a function |
+| `InteractionOutputInterruptedEvent` | The output was interrupted: stop playback |
+| `InteractionMediaStandbyEvent`, `InteractionMediaActiveEvent` | The interaction entered or left standby |
+| `InteractionReconnectionRequiredEvent` | The server will close the connection soon |
+
+**Audio settings.** `InteractionAudioConfig` also sets the input format (`InputStream`), speech sensitivity, padding
+and silence durations, and automatic standby (`StandbyConfig`, 5 to 60 seconds). `ProactivityConfig` on the generation
+config turns on proactive audio and video.
+
+**Ending.** `CompleteAsync` completes the interaction and `CancelAsync` cancels it. `DetachAsync`, or disposing the
+connection, disconnects without ending the interaction.
+
+**Reconnecting.** After `InteractionReconnectionRequiredEvent` the connection keeps working until the server closes it.
+`ReceiveAsync` then ends without an exception, and you can reconnect with `ConnectAsync(connection.Id)`. An
+interaction created with `Store = false` may not be available any more; start a new one in that case. Other
+unexpected closes throw `InteractionWebSocketException` with the WebSocket close code.
+
+**Client apps.** `client.AuthTokens` creates short-lived tokens, so an app can connect without your API key.
 
 ## Background mode
 
@@ -251,4 +347,5 @@ Also check `interaction.Status` (`Failed`, `Cancelled`, `Incomplete`, `BudgetExc
 - [Webhooks](Webhooks): get notified when an interaction completes
 - [Agent APIs](Agent-APIs): agents, environments, triggers and credentials used by agent interactions
 - [File Search](File-Search): `InteractionFileSearchTool`
+- [Multimodal Live API](Multimodal-Live-API): the separate Live API and its `MultiModalLiveClient`
 - [Generate Content](Generate-Content) and [Streaming](Streaming): the classic `generateContent` API

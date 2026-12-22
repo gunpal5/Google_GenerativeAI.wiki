@@ -45,7 +45,7 @@ var credentials  = googleAi.CreateCredentialsClient();
 ## Decisions
 
 The Decisions API evaluates structured questions against a shared input with a decision model
-(`DecisionModels.GeminiDecision1`) and returns calibrated probabilities. Question types:
+(`DecisionModels.GeminiDecision2` or `GeminiDecision1`) and returns calibrated probabilities. Question types:
 
 - `NoulDecisionQuestion`: yes/no, with `NoulCriteria` (`TrueDescription`, `FalseDescription`). Answer: `NoulDecisionAnswer` (`Noul`, `Confidence`).
 - `ChoiceDecisionQuestion`: pick one of several options (`Criteria`: option → description). Answer: `ChoiceDecisionAnswer` (`Choice`, `Confidence`, `Probabilities`).
@@ -133,6 +133,12 @@ await foreach (var a in agents.ListAllAsync())
 
 await agents.DeleteAsync("research-helper");
 ```
+
+Two more options when you create an agent:
+
+- `Environment`: the environment to set up for the agent, as a definition or the ID of an existing environment to
+  copy. You can't change it later. The response returns its ID in `EnvironmentId`.
+- `Template`: create the agent from a template version, for example `video-agent@latest`.
 
 Use agents with the [Interactions API](Interactions-API) (`CreateInteractionRequest.Agent`).
 

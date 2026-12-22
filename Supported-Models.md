@@ -7,7 +7,7 @@ The SDK ships model ID constants in two static classes in the `GenerativeAI` nam
 
 You can always pass any model ID string yourself. The constants are a convenience and follow Google's
 [models](https://ai.google.dev/gemini-api/docs/models) and [deprecations](https://ai.google.dev/gemini-api/docs/deprecations)
-pages as of the v4.0.0 release.
+pages as of the v4.3.0 release.
 
 ```csharp
 var model = new GenerativeModel(apiKey, GoogleAIModels.Gemini38Flash);
@@ -33,6 +33,9 @@ The SDK uses it when you don't pass a model and the `GOOGLE_AI_MODEL` environmen
 
 | Constant | Model ID | Notes |
 |---|---|---|
+| `Gemini4Neon` | `models/gemini-4-neon` | Gemini 4 |
+| `Gemini4Helium` | `models/gemini-4-helium` | Gemini 4 |
+| `GeminiHelium` | `models/gemini-helium` | |
 | `Gemini4Hydrogen` | `models/gemini-4-hydrogen` | Gemini 4, GA |
 | `Gemini4Carbon` | `models/gemini-4-carbon` | Gemini 4, GA |
 | `Gemini4Argon` | `models/gemini-4-argon` | Gemini 4, GA |
@@ -64,11 +67,18 @@ The SDK uses it when you don't pass a model and the `GOOGLE_AI_MODEL` environmen
 
 | Constant | Model ID | Notes |
 |---|---|---|
+| `GeminiLive1` | `models/gemini-live-1` | Works with [Live Interactions](Interactions-API#live-interactions-experimental) |
+| `GeminiLiveDuplex1` | `models/gemini-live-duplex-1` | Doesn't accept text input in Live Interactions |
+| `Gemini4Live` | `models/gemini-4-live` | Live API, supports thinking |
+| `Gemini4LiveTranslate` | `models/gemini-4-live-translate` | Real-time speech translation through the Live API |
+| `Genie4` | `models/genie-4` | Real-time audio and video generation through the Live API |
 | `Gemini38Live` | `models/gemini-3.8-live` | Live API, GA |
 | `Gemini38LiveExtendedThinking` | `models/gemini-3.8-live-extended-thinking` | Live API with extended thinking, GA |
 | `Gemini35LiveTranslatePreview` | `models/gemini-3.5-live-translate-preview` | Real-time speech translation |
 | `Gemini31FlashLivePreview` | `models/gemini-3.1-flash-live-preview` | Preview |
 | `Gemini25FlashNativeAudioPreview122025` | `models/gemini-2.5-flash-native-audio-preview-12-2025` | Shutdown scheduled March 31, 2027 |
+| `GeminiTranscribe1` | `models/gemini-transcribe-1` | Speech-to-text for pre-recorded audio |
+| `GeminiTranscribeLive1` | `models/gemini-transcribe-live-1` | Streaming speech-to-text |
 | `Gemini35Transcribe` | `models/gemini-3.5-transcribe` | Speech-to-text |
 | `Gemini35TranscribeLive` | `models/gemini-3.5-transcribe-live` | Streaming speech-to-text |
 | `Gemini38FlashTts` | `models/gemini-3.8-flash-tts` | Text-to-speech, GA |
@@ -81,6 +91,7 @@ See [Multimodal Live API](Multimodal-Live-API).
 
 | Constant | Model ID | Notes |
 |---|---|---|
+| `GeminiNanoBanana3` | `models/gemini-nano-banana-3` | Image generation and editing |
 | `GeminiNanoBanana21` | `models/gemini-nano-banana-2.1` | GA; default for `GenerativeAIImageGenerator` |
 | `Gemini31FlashImage` | `models/gemini-3.1-flash-image` | GA |
 | `Gemini31FlashLiteImage` | `models/gemini-3.1-flash-lite-image` | GA |
@@ -105,10 +116,10 @@ See [Video Generation](Video-Generation).
 
 | Constant | Model ID | Notes |
 |---|---|---|
+| `Music.Lyria4` | `models/lyria-4` | Full-length songs |
 | `Music.Lyria35` | `models/lyria-3.5` | Stable |
 | `Music.Lyria3ProPreview` | `models/lyria-3-pro-preview` | Preview |
 | `Music.Lyria3ClipPreview` | `models/lyria-3-clip-preview` | Short clips |
-| `Music.LyriaRealtimeExp` | `models/lyria-realtime-exp` | Streaming music; default for `LiveMusicClient` |
 
 ### Embeddings
 
@@ -129,6 +140,7 @@ See [Embeddings](Embeddings).
 | `Agents.DeepResearchPreview042026` | `deep-research-preview-04-2026` | Deep Research agent (Interactions API) |
 | `Agents.DeepResearchMaxPreview042026` | `deep-research-max-preview-04-2026` | Deep Research Max agent |
 | `Agents.AntigravityPreview092026` | `antigravity-preview-09-2026` | Antigravity agent |
+| `GeminiDecision2` | `models/gemini-decision-2` | Used by the Decisions API |
 | `GeminiDecision1` | `models/gemini-decision-1` | Used by the Decisions API |
 | `GeminiRoboticsEr2Preview` | `models/gemini-robotics-er-2-preview` | Robotics-ER 2 |
 | `GeminiRoboticsEr2StreamingPreview` | `models/gemini-robotics-er-2-streaming-preview` | Robotics-ER 2, streaming |
@@ -221,6 +233,12 @@ CS0618. The replacement is in the warning message.
 | `Aqa` | No longer in Google's docs | See [Legacy Semantic Retrieval (AQA)](Legacy-Semantic-Retrieval-(AQA)) |
 | `VertexAIModels.Gemini.Gemini36Flash` | Retires on Vertex AI Nov 19, 2026 | `VertexAIModels.Gemini.Gemini38Flash` |
 | `VertexAIModels.Gemini.Gemini25Flash`, `Gemini25Pro`, `Gemini25FlashLite` | Listed by Google as retired on Vertex AI since Oct 20, 2026 | `Gemini38Flash`, `Gemini35Flash` or `Gemini35FlashLite` |
+
+### Deprecated and no longer served
+
+| Constant | Status | Use instead |
+|---|---|---|
+| `Music.LyriaRealtimeExp` | Google ended live music generation; `[Obsolete]` since 4.3.0 | `Music.Lyria4` or `Music.Lyria35` |
 
 ### Removed in 4.0.1
 

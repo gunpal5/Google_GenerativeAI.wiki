@@ -16,7 +16,7 @@ The SDK's `McpTool` connects to any MCP server, discovers its tools, and exposes
 dotnet add package Google_GenerativeAI.Tools
 ```
 
-`Google_GenerativeAI.Tools` 4.x is built on the official MCP C# SDK, **ModelContextProtocol 2.x** (currently 2.4.0). The MCP types live in the `GenerativeAI.Tools.Mcp` namespace.
+`Google_GenerativeAI.Tools` 4.x is built on the official MCP C# SDK, **ModelContextProtocol 2.x** (2.4.1 on net8.0 and net9.0, 2.5.0 on the other targets, because 2.5.0 dropped net8.0 and net9.0). The MCP types live in the `GenerativeAI.Tools.Mcp` namespace.
 
 ## Quick start
 

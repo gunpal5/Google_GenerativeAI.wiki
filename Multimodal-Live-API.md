@@ -4,7 +4,7 @@ The Live API is a low-latency, bidirectional WebSocket API for real-time voice a
 The SDK implements it in a separate package, **`Google_GenerativeAI.Live`**, with two clients:
 
 - `MultiModalLiveClient`: Live sessions with Gemini Live models (text, audio and video in; audio out).
-- `LiveMusicClient`: real-time music generation with Lyria RealTime ([Live Music](#live-music-lyria-realtime)).
+- `LiveMusicClient`: obsolete, because Google ended live music generation ([Live Music](#live-music-lyria-realtime)).
 
 Both are in the `GenerativeAI.Live` namespace.
 
@@ -13,7 +13,7 @@ Both are in the `GenerativeAI.Live` namespace.
 | `MultiModalLiveClient` | Yes | Yes (via `VertextPlatformAdapter`) |
 | `SendAudioStreamEndAsync` | Yes | No (Gemini API only) |
 | Ephemeral auth tokens (`AuthTokensClient`) | Yes | No (`NotSupportedException`) |
-| `LiveMusicClient` | Yes | No |
+| `LiveMusicClient` | No longer available | No |
 
 ## Prerequisites
 
@@ -231,29 +231,9 @@ Tokens expire on their own; there is no delete API. `LockAdditionalFields` can l
 
 ## Live Music (Lyria RealTime)
 
-`LiveMusicClient` streams generated music over the Gemini API Live Music endpoint (experimental, Gemini API only).
-Audio arrives as raw 16-bit PCM, 48 kHz stereo by default. You can change prompts and config while it plays.
-
-```csharp
-using var music = new LiveMusicClient(new GoogleAIPlatformAdapter(apiKey), GoogleAIModels.Music.LyriaRealtimeExp);
-
-music.AudioChunkReceived += (_, e) => Play(e.Data, e.SampleRate, e.Channels);
-music.FilteredPromptReceived += (_, e) => Console.WriteLine($"Prompt filtered: {e.Text} ({e.FilteredReason})");
-music.ErrorOccurred += (_, e) => Console.WriteLine(e.GetException().Message);
-
-await music.ConnectAsync();   // waits for setupComplete (TimeoutException after SetupTimeout, default 30 s)
-await music.SetWeightedPromptsAsync(new[] { new WeightedPrompt { Text = "calm piano", Weight = 1.0 } });
-await music.SetMusicGenerationConfigAsync(new LiveMusicGenerationConfig { Bpm = 90 });
-await music.PlayAsync();
-
-// Steer while playing, then stop.
-await music.SetWeightedPromptsAsync("upbeat jazz");
-await music.PauseAsync();
-await music.StopAsync();
-await music.DisconnectAsync();
-```
-
-`ResetContextAsync` resets the music context. There is also a `LiveMusicClient(string? apiKey, ...)` constructor.
+> **No longer available:** Google ended live music generation, so `LiveMusicClient` can't connect any more. Since
+> 4.3.0, `LiveMusicClient` and `GoogleAIModels.Music.LyriaRealtimeExp` are marked `[Obsolete]`. To generate music,
+> use `GoogleAIModels.Music.Lyria4` or `Music.Lyria35`.
 
 ## Error handling
 
@@ -272,3 +252,5 @@ await music.DisconnectAsync();
 - [Function Calling](Function-Calling)
 - [Multimodal Features](Multimodal-Features)
 - [Agent APIs](Agent-APIs): custom voices
+- [Interactions API](Interactions-API#live-interactions-experimental): Live Interactions, audio and video over the
+  Interactions API
